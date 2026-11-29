@@ -48,12 +48,13 @@ Secrets (`MQTT_USERNAME`, `MQTT_PASSWORD`, etc.) are in `.env`, which both the a
 
 ## ESP32 nodes (`esp32/`)
 
-Arduino sketches for the light (`isik_dugumu`), boiler thermostat (`kombi_dugumu`) and smart plug (`akilli_priz`) nodes. They share `esp32/libraries/T2chNode`, which handles Wi-Fi, MQTT (LWT on `availability`, retained JSON `state`, `set` commands), a 60 s state heartbeat and ArduinoOTA. It also has `T2chRelay` and `T2chButton`.
+Arduino sketches for the light (`isik_dugumu`), boiler (`kombi_dugumu`) and smart plug (`akilli_priz`) nodes. All three are plain on/off relays; the boiler node only opens and closes the boiler's room-thermostat contact, with no temperature control. They share `esp32/libraries/T2chNode`, which handles Wi-Fi, MQTT (LWT on `availability`, retained JSON `state`, `set` commands), a 60 s state heartbeat and ArduinoOTA. It also has `T2chRelay` and `T2chButton`.
 
 - Credentials go in each sketch's `secrets.h`, copied from `secrets.example.h`. These files are gitignored.
 - `ROOM`, `DEVICE_ID` and the relay active level are constants at the top of each sketch.
 - The board has no ESP32 core installed and no disk space for one, so these sketches cannot be compiled here. Compile with `--library esp32/libraries/T2chNode`; `esp32/README.md` has the full steps.
-- Relay, button and thermostat logic must keep working without Wi-Fi or MQTT. Do not block in `loop()`.
+- Relay and button logic must keep working without Wi-Fi or MQTT. Do not block in `loop()`.
+- Register each node on the dashboard as `light` or `switch` before it first publishes. The assistant only sends commands to `light`/`switch` devices (`command_intent_service.py`), and devices that publish without being registered are auto-created as `unknown`.
 
 ## Architecture
 

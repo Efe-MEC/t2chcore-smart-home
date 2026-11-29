@@ -1,6 +1,6 @@
 # T2chCore ESP32 düğümleri
 
-Işık, kombi ve akıllı priz için ESP32 yazılımları. Her düğüm Wi-Fi üzerinden UNO Q'daki Mosquitto'ya bağlanır ve dashboard'un kullandığı MQTT sözleşmesine uyar:
+Işık, kombi ve akıllı priz için ESP32 yazılımları. Üçü de basit aç/kapa cihazıdır. Her düğüm Wi-Fi üzerinden UNO Q'daki Mosquitto'ya bağlanır ve dashboard'un kullandığı MQTT sözleşmesine uyar:
 
 | Topic | İçerik |
 |---|---|
@@ -8,14 +8,14 @@ Işık, kombi ve akıllı priz için ESP32 yazılımları. Her düğüm Wi-Fi ü
 | `home/<oda>/<kimlik>/availability` | `online` / `offline`, retained. Bağlantı koparsa broker `offline` yazar. |
 | `home/<oda>/<kimlik>/set` | Komutlar, ör. `{"state":"ON"}`. Düz `ON` / `OFF` da kabul edilir. |
 
-Röle, buton ve termostat ağdan bağımsız çalışır. Wi-Fi ya da MQTT koparsa cihaz yerel olarak çalışmaya devam eder, bağlantı geri gelince durumunu yeniden yayınlar.
+Röle ve buton ağdan bağımsız çalışır. Wi-Fi ya da MQTT koparsa cihaz yerel olarak çalışmaya devam eder, bağlantı geri gelince durumunu yeniden yayınlar.
 
 ## Klasörler
 
 | Klasör | Cihaz | Şema | Varsayılan kimlik |
 |---|---|---|---|
 | `isik_dugumu/` | Lamba rölesi ve duvar butonu | F | `living-room/living-room-light` |
-| `kombi_dugumu/` | Kombi termostatı ve SHT31 | G | `living-room/kombi-termostat` |
+| `kombi_dugumu/` | Kombi aç/kapa rölesi | G | `kitchen/kombi` |
 | `akilli_priz/` | Kontaktörlü priz ve isteğe bağlı buton | H | `kitchen/kitchen-plug` |
 | `libraries/T2chNode/` | Ortak Wi-Fi, MQTT ve OTA kodu, röle ve buton sınıfları | | |
 
@@ -24,16 +24,17 @@ Röle, buton ve termostat ağdan bağımsız çalışır. Wi-Fi ya da MQTT kopar
 ## Gerekenler
 
 - **ESP32 Arduino çekirdeği 3.x:** Boards Manager'da `esp32` (Espressif).
-- **Kütüphaneler:** `PubSubClient` (2.8+), `ArduinoJson` (7.x). Kombi için ayrıca `Adafruit SHT31 Library`.
+- **Kütüphaneler:** `PubSubClient` (2.8+), `ArduinoJson` (7.x).
 - **Ortak kütüphane:** bu klasördeki `libraries/T2chNode`.
 
 ```bash
 arduino-cli core install esp32:esp32
-arduino-cli lib install PubSubClient ArduinoJson "Adafruit SHT31 Library"
+arduino-cli lib install PubSubClient ArduinoJson
 ```
 
 ## Kurulum
 
+0. **Cihazı önce dashboard'a kaydet.** Kimlik ve oda sketch'teki `DEVICE_ID` ve `ROOM` ile aynı olmalı. Tür olarak lamba için "Aydınlatma", kombi ve priz için "Anahtar / priz" seç. Kaydedilmemiş bir cihaz ilk mesajında "Diğer" türüyle kendiliğinden oluşur, asistan da bu türdeki cihazlara sesli komut vermez.
 1. **Şifreleri gir.** Sketch klasöründeki `secrets.example.h` dosyasını aynı klasöre `secrets.h` adıyla kopyala ve doldur: Wi-Fi bilgileri, UNO Q'nun IP adresi, MQTT kullanıcı adı/şifresi, OTA şifresi. `secrets.h` git'e girmez.
 2. **Sketch'in başındaki ayarlara bak:**
    - `ROOM` ve `DEVICE_ID` dashboard'daki cihazla aynı olmalı.
@@ -91,19 +92,9 @@ docker exec smart-home-mosquitto sh -c 'mosquitto_pub -u "$MQTT_USERNAME" -P "$M
   - `button`: duvar butonu.
   - `auto-off`: priz otomatik kapattı.
 
-### Kombi termostatı
-- **`"state"` termostat modunu gösterir, brülörü değil.** Brülörün o an çalışıp çalışmadığı `"heating"` alanında.
-- Komutlar: `{"state":"ON"}`, `{"state":"OFF"}`, `{"setpoint":22}`. İkisi aynı mesajda gönderilebilir. Hedef sıcaklık 5–28 °C arasına sınırlanır.
-- **Isıtma aralığı:** hedefin 0,3 °C altında ısıtmaya başlar, 0,3 °C üstünde durur.
-- **Kısa çevrim koruması:** termostat röleyi 3 dakikadan sık açıp kapatmaz. Kullanıcı kapattığında ya da sensör arızasında kombi hemen durur.
-- **Sensör arızası:** SHT31'den 60 saniye geçerli okuma gelmezse ısıtma durur.
-- **Donma koruması:** termostat kapalıyken oda 5 °C'ye düşerse 7 °C'ye kadar ısıtır.
-- **Kalıcılık:** mod ve hedef sıcaklık elektrik kesintisinden sonra korunur.
-- Wi-Fi yokken de son hedef sıcaklıkla çalışmaya devam eder.
-- Durum mesajı:
-
-  ```json
-  {"state":"ON","heating":true,"setpoint":21.5,"temperature":20.9,"humidity":44,"sensor_ok":true,"frost_protection":false}
-  ```
+### Kombi
+- Röle kontağı kombinin oda termostatı klemensine bağlanır. Kontak kapalıyken kombi ısıtır, açıkken durur. Su sıcaklığını ve brülörü kombinin kendi kontrolü yönetir.
+- Komutlar ve durum mesajı ışık ve prizle aynı: `{"state":"ON"}`, `{"state":"OFF"}`, `"TOGGLE"`.
+- **Elektrik kesilip gelince son durumuna döner.** Açıksa ısıtmaya devam eder, böylece evde kimse yokken de kombi kapalı kalmaz. Son durum geri yüklendiğinde `source` alanı `restored` olur. Her açılışta kapalı başlamasını istersen sketch'te `RESTORE_LAST_STATE = false` yap.
 
 > ⚠️ Röle kontakları kombinin **oda termostatı klemensine** bağlanır. Kombinin iç elektroniğine ve gaz tarafına dokunma. Klemensin gerilimini ve yerini kombinin kılavuzundan doğrula.
