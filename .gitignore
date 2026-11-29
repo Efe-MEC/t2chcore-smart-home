@@ -4,3 +4,6 @@
 .secrets/
 __pycache__/
 data/
+
+# ESP32 node credentials
+esp32/**/secrets.h

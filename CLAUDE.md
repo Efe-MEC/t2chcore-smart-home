@@ -46,6 +46,15 @@ Compose services (`docker-compose.yml`):
 
 Secrets (`MQTT_USERNAME`, `MQTT_PASSWORD`, etc.) are in `.env`, which both the app and mosquitto load. `.env`, `.secrets/` and `data/` are gitignored. The API's SQLite DB lives on the host at `data/api/smart_home.db`, mounted at `/app/data`, so it survives container rebuilds. `data/smart_home.db` is an older copy from an App Lab run and is not used.
 
+## ESP32 nodes (`esp32/`)
+
+Arduino sketches for the light (`isik_dugumu`), boiler thermostat (`kombi_dugumu`) and smart plug (`akilli_priz`) nodes. They share `esp32/libraries/T2chNode`, which handles Wi-Fi, MQTT (LWT on `availability`, retained JSON `state`, `set` commands), a 60 s state heartbeat and ArduinoOTA. It also has `T2chRelay` and `T2chButton`.
+
+- Credentials go in each sketch's `secrets.h`, copied from `secrets.example.h`. These files are gitignored.
+- `ROOM`, `DEVICE_ID` and the relay active level are constants at the top of each sketch.
+- The board has no ESP32 core installed and no disk space for one, so these sketches cannot be compiled here. Compile with `--library esp32/libraries/T2chNode`; `esp32/README.md` has the full steps.
+- Relay, button and thermostat logic must keep working without Wi-Fi or MQTT. Do not block in `loop()`.
+
 ## Architecture
 
 **Imports** are rooted at `python/`, for example `from api.services.device_service import ...`.
