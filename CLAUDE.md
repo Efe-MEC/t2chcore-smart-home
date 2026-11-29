@@ -67,9 +67,11 @@ Secrets (`MQTT_USERNAME`, `MQTT_PASSWORD`, etc.) are in `.env`, which both the a
 The LLM never controls devices. Only handler 1 does. Errors are mapped as follows: a `ValueError` becomes 422 and a `RuntimeError` becomes 503.
 
 **Frontend** (`python/api/static/`) is vanilla ES modules with no build step:
-- `index.html` loads `js/app.js`, which injects the HTML fragments from `partials/` through `html-loader.js`.
+- `index.html` holds all the markup; `css/app.css` holds all styles (light and dark via `prefers-color-scheme`). No external fonts or CDNs, because the panel must work on a LAN without internet.
+- `devices.js` renders everything from the device list. The UNO Q devices (`gas-sensor`, `quake-sensor`, `water-tank`, `alarm-buzzer`) go to the safety section and the alarm banner, and their state strings are interpreted in `safetyStatus()`. All other devices are grouped by room; `sensor` devices show their value, other types get an ON/OFF switch that is disabled while offline.
+- The WebSocket pushes the full device list every few seconds, so cards are re-rendered often. UI state that must survive a re-render (delete confirmation, focus) is kept in module variables, not in the DOM.
 - `api.js` wraps `fetch`, `websocket.js` handles live updates, and `assistant.js` holds the chat UI plus browser `SpeechRecognition` voice input.
-- CSS is split per concern under `css/`.
+- Static files are copied into the image, so frontend changes need `docker compose up -d --build smart-home-app`.
 
 ## Conventions
 

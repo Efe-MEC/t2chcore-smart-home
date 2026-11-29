@@ -35,6 +35,10 @@ export async function getDashboardData() {
     };
 }
 
+export async function getHealth() {
+    return request("/health");
+}
+
 export async function getDevices() {
     const result = await request("/devices");
     return result.devices ?? [];
