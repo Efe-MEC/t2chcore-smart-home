@@ -1,6 +1,4 @@
 name: T2chCore-Smart-Home
-description: "Local AI-powered smart home dashboard and device control"
-ports:
-  - 8080
+description: "UNO Q sensor and alarm board; forwards readings to the smart-home MQTT broker"
 bricks: []
 icon: 🏠

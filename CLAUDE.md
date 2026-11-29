@@ -4,7 +4,26 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-A local, Turkish-language smart-home dashboard for the Arduino UNO Q. It lives in `~/ArduinoApps/` and has an `app.yaml`, but **it does not run as a regular App Lab app**: there are no Bricks, `python/main.py` does not call `App.run()`, and the sketch (`sketch/sketch.ino`) is an empty stub. The MCU and Router Bridge are not used. The real runtime is the Docker Compose stack.
+A local, Turkish-language smart-home dashboard for the Arduino UNO Q. The project has two runtimes that share this folder:
+
+- **Docker Compose stack** (`docker-compose.yml`): the FastAPI dashboard/API, Mosquitto and llama-server. The API image starts `uvicorn api.app:app` directly and never uses `python/main.py`.
+- **App Lab app** (`app.yaml`, no Bricks): `sketch/sketch.ino` runs on the MCU as the sensor and alarm board, and `python/main.py` is the **sensor gateway**. It receives `Bridge.notify` reports and republishes them to Mosquitto using the normal MQTT contract.
+
+### UNO Q sensor board (sketch + gateway)
+
+- **Pins:** MQ-4 gas on A0 (through a 10k/20k divider), LDR on A1, float switches on D2/D3, buzzer transistor on D6, mute button on D7, Modulino Movement on Qwiic (`Wire1`). The schematics are in `docs/semalar/*.png` and `docs/devre-semalari.html`, which has the same drawings as inline SVG.
+- **Alarm logic lives in the sketch.** The sketch decides gas, earthquake (STA/LTA) and water alarms and drives the buzzer itself, so alarms work while Linux, Docker or MQTT are down. Python only forwards reports.
+- **Bridge names must match on both sides.** The sketch notifies `gas_update`, `light_update`, `water_update`, `quake_update` and `alarm_event`, and provides `mute_alarm`, `buzzer_test` and `set_gas_thresholds`. They are listed at the top of `sketch.ino`.
+- **MQTT mapping** is in `python/sensor_gateway.py`. That file has no Arduino imports, so it can be tested on the host.
+  - The devices are `gas-sensor`, `light-sensor`, `water-tank`, `quake-sensor` and `alarm-buzzer`. Their rooms can be overridden with `*_ROOM` env vars.
+  - On `alarm-buzzer/set`, `OFF` mutes the alarms and `ON` plays a 1 s test beep.
+  - `gas-sensor/set` takes `{"alarm_raw", "clear_raw"}`.
+- **Gateway networking:** App Lab mounts this folder at `/app`, so the gateway reads `/app/.env` for the MQTT credentials. It reaches the host's Mosquitto via the `msgpack-rpc-router` host-gateway alias. Set `GATEWAY_MQTT_HOST`/`GATEWAY_MQTT_PORT` to change this. `MQTT_HOST` in `.env` is the Docker service name and is not usable from App Lab.
+- **Compile the sketch** without touching `.cache/`:
+  ```bash
+  arduino-cli compile -b arduino:zephyr:unoq --profile default --build-path /tmp/t2c-build sketch
+  ```
+- **Run on the board:** `arduino-app-cli app start ~/ArduinoApps/t2chcore-smart-home`. It flashes the sketch and starts the gateway, and stops any other App Lab app. Then watch `app logs … --follow` and `arduino-app-cli monitor`.
 
 ## Running
 
@@ -14,16 +33,18 @@ docker compose logs -f smart-home-app # FastAPI logs
 docker compose restart smart-home-app # pick up Python/static changes (code is COPY'd, so rebuild if deps change)
 ```
 
-The dashboard is at `http://<board>:8082/` (host 8082 → container 8080). The OpenAPI docs are at `/docs`. You can also run the app outside Docker with `python python/main.py` (reads `API_HOST`/`API_PORT`). Before you do, override the container paths in `STATIC_DIR` and `SMART_HOME_DB` and set `MQTT_HOST`, because the defaults in `api/core/config.py` point at `/app/...`.
+The dashboard is at `http://<board>:8082/` (host 8082 → container 8080). The OpenAPI docs are at `/docs`. To run the API outside Docker, use `uvicorn api.app:app --app-dir python`. Before you do, override the container paths in `STATIC_DIR` and `SMART_HOME_DB` and set `MQTT_HOST`, because the defaults in `api/core/config.py` point at `/app/...`.
 
 There are no tests, linters, or CI in this repo.
+
+The compose project is named `t2chcore-smart-home-stack` on purpose. App Lab uses the folder name `t2chcore-smart-home` as its own compose project. If the two names match, `arduino-app-cli app start` removes the stack's containers as orphans.
 
 Compose services (`docker-compose.yml`):
 - `smart-home-app`: FastAPI/uvicorn (`api.app:app`, app dir `python/`).
 - `mosquitto`: MQTT broker on port 1883 that requires authentication. Its password file is `.secrets/mosquitto/passwd`, and its data lives in `data/mosquitto`.
 - `llama-server`: llama.cpp OpenAI-compatible server on port 8081, internal to the network only. The binaries and model are bind-mounted from the host (`/home/arduino/llama.cpp/build/bin` and `/home/arduino/models/smart-home/Qwen2.5-1.5B-Instruct-Q4_K_M.gguf`), so the image only provides the runtime libs.
 
-Secrets (`MQTT_USERNAME`, `MQTT_PASSWORD`, etc.) are in `.env`, which both the app and mosquitto load. `.env`, `.secrets/` and `data/` (SQLite DB `data/smart_home.db`) are gitignored.
+Secrets (`MQTT_USERNAME`, `MQTT_PASSWORD`, etc.) are in `.env`, which both the app and mosquitto load. `.env`, `.secrets/` and `data/` are gitignored. The API's SQLite DB lives on the host at `data/api/smart_home.db`, mounted at `/app/data`, so it survives container rebuilds. `data/smart_home.db` is an older copy from an App Lab run and is not used.
 
 ## Architecture
 

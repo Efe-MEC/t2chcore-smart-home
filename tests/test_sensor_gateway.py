@@ -1,0 +1,69 @@
+"""Checks for python/sensor_gateway.py. Run with: python3 tests/test_sensor_gateway.py"""
+import json
+import logging
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "python"))
+logging.disable(logging.CRITICAL)  # the failing-call check logs an expected traceback
+from sensor_gateway import SensorGateway, STALE_AFTER_SECONDS
+
+pub, calls, t = [], [], [0.0]
+def last(dev): return json.loads([p for tp, p, r in pub if tp == f"home/{dev}/state"][-1])
+g = SensorGateway(lambda tp, p, r: pub.append((tp, p, r)), lambda m, *a: calls.append((m, a)) or True, clock=lambda: t[0])
+
+g.on_gas_update(812, False, True)
+assert pub[0] == ("home/kitchen/gas-sensor/availability", "online", True), pub[0]
+assert json.loads(pub[1][1])["state"] == "WARMUP"
+g.on_gas_update(2500, True, False); assert last("kitchen/gas-sensor")["state"] == "ALARM"
+assert sum(1 for p in pub if p[0].endswith("availability")) == 1  # no duplicate online
+
+g.on_light_update(4095); assert last("living-room/light-sensor")["state"] == "100%"
+g.on_water_update("high", True); assert last("bathroom/water-tank") == {"state": "HIGH", "level": "high", "alarm": True}
+g.on_quake_update(0.0, False, False)
+assert ("home/hallway/quake-sensor/availability", "offline", True) in pub
+assert last("hallway/quake-sensor")["state"] == "NO_SENSOR"
+
+g.on_alarm_event("gas", True); g.on_alarm_event("water", True)
+assert last("hallway/alarm-buzzer") == {"state": "ON", "alarms": ["gas", "water"]}
+g.on_alarm_event("gas", False); g.on_alarm_event("water", False)
+assert last("hallway/alarm-buzzer")["state"] == "OFF"
+
+g.on_command("home/hallway/alarm-buzzer/set", b'{"state":"OFF"}')
+g.on_command("home/hallway/alarm-buzzer/set", b'{"state":"ON"}')
+g.on_command("home/kitchen/gas-sensor/set", b'{"alarm_raw":2200,"clear_raw":1800}')
+g.on_command("home/kitchen/gas-sensor/set", b'{"state":"ON"}')   # ignored
+g.on_command("home/kitchen/gas-sensor/set", b'garbage')          # ignored
+assert calls == [("mute_alarm", ()), ("buzzer_test", (1000,)), ("set_gas_thresholds", (2200, 1800))], calls
+
+def boom(*a): raise TimeoutError("sketch down")
+g2 = SensorGateway(lambda *a: None, boom)
+g2.on_command("home/hallway/alarm-buzzer/set", b'{"state":"OFF"}')  # must not raise
+
+t[0] = STALE_AFTER_SECONDS + 1
+n = len(pub); g.check_stale()
+off = [p for p in pub[n:] if p[1] == "offline"]
+assert {p[0] for p in off} == {"home/kitchen/gas-sensor/availability", "home/living-room/light-sensor/availability", "home/bathroom/water-tank/availability"}, off
+n = len(pub); g.on_mqtt_connected()
+assert ("home/hallway/alarm-buzzer/availability", "online", True) in pub[n:]
+print("all gateway checks passed")
+
+# alarm state recovers from periodic reports even if alarm_event was missed
+pub3 = []
+g3 = SensorGateway(lambda tp, p, r: pub3.append((tp, p)), lambda *a: True)
+g3.on_water_update("low", True)
+assert json.loads([p for t_, p in pub3 if t_.endswith("alarm-buzzer/state")][-1]) == {"state": "ON", "alarms": ["water"]}
+n = len(pub3); g3.on_alarm_event("water", True)
+assert len(pub3) == n  # duplicate event publishes nothing
+g3.on_water_update("normal", False)
+assert json.loads([p for t_, p in pub3 if t_.endswith("alarm-buzzer/state")][-1])["state"] == "OFF"
+print("alarm sync checks passed")
+
+from sensor_gateway import HEARTBEAT_SECONDS
+pub4, t4 = [], [0.0]
+g4 = SensorGateway(lambda tp, p, r: pub4.append((tp, p)), lambda *a: True, clock=lambda: t4[0])
+g4.on_gas_update(800, False, False)
+t4[0] = HEARTBEAT_SECONDS + 1; g4.on_gas_update(800, False, False); n = len(pub4); g4.check_stale()
+assert ("home/kitchen/gas-sensor/availability", "online") in pub4[n:], pub4[n:]
+assert any(t_ == "home/hallway/alarm-buzzer/state" for t_, _ in pub4[n:])
+print("heartbeat checks passed")
