@@ -43,3 +43,7 @@ AI_BASE_URL = os.getenv(
     "AI_BASE_URL",
     "http://llama-server:8081",
 ).rstrip("/")
+
+
+# Local time for automations. The board runs on UTC.
+APP_TIMEZONE = os.getenv("APP_TIMEZONE", "Europe/Istanbul")

@@ -2,6 +2,12 @@ import { getDashboardData, getHealth } from "./api.js";
 import { renderDevices, sendBuzzerCommand } from "./devices.js";
 import { initializeDeviceForm } from "./device-form.js";
 import { initializeAssistant } from "./assistant.js";
+import { addEvent, loadHistory } from "./history.js";
+import {
+    initializeAutomationForm,
+    loadAutomations,
+    setAutomationDevices,
+} from "./automations.js";
 import {
     setPill,
     showNotice,
@@ -27,6 +33,7 @@ async function loadDashboard({ announce = false } = {}) {
         const { health, devices } = await getDashboardData();
         updateConnectionStatus(health);
         renderDevices(devices);
+        setAutomationDevices(devices);
         if (announce) showNotice("Veriler yenilendi.");
     } catch (error) {
         updateConnectionStatus(null);
@@ -80,6 +87,10 @@ function initializeRealtimeUpdates() {
     connectWebSocket({
         onDevices(devices) {
             renderDevices(devices);
+            setAutomationDevices(devices);
+        },
+        onEvent(event) {
+            addEvent(event);
         },
         onStatus(status) {
             if (status === "connected") {
@@ -95,9 +106,11 @@ async function initializeApplication() {
     startClock();
     initializeControls();
     initializeDeviceForm();
+    initializeAutomationForm();
     initializeRealtimeUpdates();
 
     await loadDashboard();
+    await Promise.all([loadAutomations(), loadHistory()]);
     setInterval(pollHealth, HEALTH_POLL_MS);
 
     await initializeAssistant();

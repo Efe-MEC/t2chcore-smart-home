@@ -117,6 +117,38 @@ async def broadcast_devices() -> None:
                 connected_clients.discard(websocket)
 
 
+async def broadcast_message(payload: dict) -> None:
+    """Send one JSON message to every connected dashboard."""
+    with devices_lock:
+        clients = list(connected_clients)
+
+    disconnected = []
+
+    for websocket in clients:
+        try:
+            await websocket.send_json(payload)
+        except (WebSocketDisconnect, RuntimeError, OSError):
+            disconnected.append(websocket)
+
+    if disconnected:
+        with devices_lock:
+            for websocket in disconnected:
+                connected_clients.discard(websocket)
+
+
+def schedule_message_broadcast(payload: dict) -> None:
+    """Broadcast a message from any thread (MQTT worker or event loop)."""
+    loop = main_loop
+
+    if loop is None or loop.is_closed():
+        return
+
+    try:
+        asyncio.run_coroutine_threadsafe(broadcast_message(payload), loop)
+    except RuntimeError:
+        pass
+
+
 def schedule_device_broadcast() -> None:
     """Schedule a broadcast from an MQTT worker thread."""
     loop = main_loop

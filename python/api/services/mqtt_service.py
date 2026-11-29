@@ -15,6 +15,7 @@ from api.services.device_service import (
     get_device,
     schedule_device_broadcast,
 )
+from api.services.event_service import on_state_change
 
 
 logger = logging.getLogger(__name__)
@@ -58,6 +59,7 @@ def on_message(client, userdata, msg) -> None:
         # Reuse existing metadata instead of replacing a registered device
         # with MQTT-generated defaults.
         device = get_device(device_id)
+        old_state = device["state"] if device is not None else None
 
         if device is None:
             device = {
@@ -108,6 +110,9 @@ def on_message(client, userdata, msg) -> None:
         )
 
         schedule_device_broadcast()
+
+        if message_type == "state":
+            on_state_change(device_id, old_state, device["state"])
 
     except (UnicodeDecodeError, ValueError, TypeError, KeyError):
         logger.exception("Failed to process MQTT message: %s", msg.topic)

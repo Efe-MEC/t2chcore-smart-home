@@ -2,8 +2,8 @@
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
+from api.services.command_service import CommandBlocked, send_command
 from api.services.device_service import get_device
-from api.services.mqtt_service import publish_device_command
 
 
 router = APIRouter(prefix="/api/devices", tags=["Commands"])
@@ -36,11 +36,12 @@ def send_device_command(
         )
 
     try:
-        published = publish_device_command(
-            room=device["room"],
-            device_id=device_id,
-            state=requested_state,
-        )
+        published = send_command(device, requested_state, source="panel")
+    except CommandBlocked as exc:
+        raise HTTPException(
+            status_code=409,
+            detail=str(exc),
+        ) from exc
     except RuntimeError as exc:
         error_message = str(exc)
 

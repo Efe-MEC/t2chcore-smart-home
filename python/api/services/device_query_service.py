@@ -1,8 +1,18 @@
-"""Deterministic Turkish responses for device connectivity questions."""
+"""Deterministic Turkish responses for sensor and device connectivity questions."""
 
 import unicodedata
 
-from api.services.device_service import get_device_snapshot
+from api.services.device_service import get_device, get_device_snapshot
+from api.services.sensor_status import (
+    GAS_ID,
+    LIGHT_ID,
+    QUAKE_ID,
+    WATER_ID,
+    alarm_for,
+    describe,
+    light_percent,
+    normalized_state,
+)
 
 
 def _normalize(text: str) -> str:
@@ -12,9 +22,57 @@ def _normalize(text: str) -> str:
     return "".join(char for char in text if not unicodedata.combining(char))
 
 
+SENSOR_TOPICS = (
+    (GAS_ID, ("gaz", "dogalgaz")),
+    (QUAKE_ID, ("deprem", "sarsinti")),
+    (WATER_ID, ("su depo", "depo", "su seviye", "tasma", "su azal")),
+)
+LIGHT_TERMS = ("isik seviye", "aydinlik", "karanlik", "isik sensor", "isik ne kadar", "isik yuzde")
+SUMMARY_TERMS = ("alarm var", "alarm durumu", "guvenlik", "guvende", "her sey yolunda", "tehlike")
+
+
+def answer_sensor_query(text: str) -> dict | None:
+    """Answer questions about the UNO Q safety and light sensors."""
+    sentences = []
+
+    if any(term in text for term in SUMMARY_TERMS):
+        active = []
+        for device_id, _ in SENSOR_TOPICS:
+            device = get_device(device_id)
+            if device and device.get("online") is True:
+                alarm = alarm_for(device_id, normalized_state(device))
+                if alarm:
+                    active.append(alarm[1])
+        if active:
+            sentences.append("Aktif uyarılar: " + ", ".join(active) + ".")
+        else:
+            sentences.append("Şu anda aktif bir alarm yok.")
+
+    for device_id, terms in SENSOR_TOPICS:
+        if any(term in text for term in terms):
+            sentences.append(describe(device_id, get_device(device_id)))
+
+    if any(term in text for term in LIGHT_TERMS):
+        percent = light_percent(get_device(LIGHT_ID))
+        if percent is None:
+            sentences.append("Işık sensöründen veri gelmiyor.")
+        else:
+            feel = "karanlık" if percent < 20 else "loş" if percent < 50 else "aydınlık"
+            sentences.append(f"Işık seviyesi %{percent}, ortam {feel}.")
+
+    if not sentences:
+        return None
+
+    return {"answer": " ".join(dict.fromkeys(sentences)), "model": "sensor-status"}
+
+
 def answer_device_query(message: str) -> dict | None:
-    """Answer connectivity questions from the live device snapshot."""
+    """Answer sensor and connectivity questions from the live device snapshot."""
     text = _normalize(message)
+
+    sensor_answer = answer_sensor_query(text)
+    if sensor_answer is not None:
+        return sensor_answer
 
     status_terms = (
         "cevrimici",

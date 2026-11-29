@@ -145,6 +145,80 @@
                     </form>
                 </details>
             </section>
+
+            <section class="section" aria-labelledby="automations-title">
+                <div class="section-head">
+                    <div>
+                        <h2 id="automations-title">Otomasyonlar</h2>
+                        <p class="section-sub">Gaz alarmı sürerken otomasyonlar da hiçbir cihazı açamaz.</p>
+                    </div>
+                </div>
+
+                <div class="automation-list" id="automation-list">
+                    <div class="empty">Otomasyonlar yükleniyor…</div>
+                </div>
+
+                <details class="add-device" id="add-automation">
+                    <summary>
+                        <span class="add-plus" aria-hidden="true">+</span>
+                        Yeni otomasyon
+                    </summary>
+
+                    <form class="device-form" id="automation-form">
+                        <div class="form-grid">
+                            <label class="field">
+                                <span>Tür</span>
+                                <select id="automation-kind" name="kind">
+                                    <option value="schedule">Her gün belirli saatte</option>
+                                    <option value="dusk">Hava kararınca aç</option>
+                                </select>
+                            </label>
+
+                            <label class="field">
+                                <span>Cihaz</span>
+                                <select id="automation-device" name="device_id" required></select>
+                            </label>
+
+                            <label class="field" data-for="schedule">
+                                <span>Saat</span>
+                                <input id="automation-time" name="time" type="time" value="07:00">
+                            </label>
+
+                            <label class="field" data-for="schedule">
+                                <span>Eylem</span>
+                                <select id="automation-state" name="state">
+                                    <option value="ON">Aç</option>
+                                    <option value="OFF">Kapat</option>
+                                </select>
+                            </label>
+
+                            <label class="field" data-for="dusk" hidden>
+                                <span>Işık eşiği (%)</span>
+                                <input id="automation-threshold" name="threshold" type="number" min="1" max="90" value="20">
+                                <small>Işık sensörü bu değerin altına yaklaşık 1 dakika düşünce cihaz açılır. Hava aydınlanınca kural yeniden kurulur.</small>
+                            </label>
+                        </div>
+
+                        <div class="form-actions">
+                            <p class="form-note">Saatler Türkiye saatine göredir. Çevrimdışı cihazlara komut gönderilmez, olay geçmişine yazılır.</p>
+                            <button class="button button-primary" type="submit">Otomasyonu kaydet</button>
+                        </div>
+                    </form>
+                </details>
+            </section>
+
+            <section class="section" aria-labelledby="events-title">
+                <div class="section-head">
+                    <div>
+                        <h2 id="events-title">Olay geçmişi</h2>
+                        <p class="section-sub">Alarmlar, susturmalar ve otomasyonlar</p>
+                    </div>
+                </div>
+
+                <ol class="event-list" id="event-list">
+                    <li class="empty">Olaylar yükleniyor…</li>
+                </ol>
+            </section>
         </div>
 
         <aside class="col-side" aria-labelledby="assistant-title">
@@ -166,7 +240,8 @@
                 <div class="suggestions" id="suggestions">
                     <button type="button" class="suggestion">Hangi cihazlar çevrimiçi?</button>
                     <button type="button" class="suggestion">Salon lambasını aç</button>
-                    <button type="button" class="suggestion">Yatak odası lambasını kapat</button>
+                    <button type="button" class="suggestion">Alarm var mı?</button>
+                    <button type="button" class="suggestion">Gaz durumu ne?</button>
                 </div>
 
                 <form class="chat-form" id="ai-chat-form">

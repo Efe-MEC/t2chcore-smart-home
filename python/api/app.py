@@ -10,8 +10,8 @@ from fastapi.staticfiles import StaticFiles
 
 from api.core.config import APP_TITLE, STATIC_DIR
 from api.core.database import init_db
-from api.routers import ai, commands, devices, health
-from api.services import device_service, mqtt_service
+from api.routers import ai, automations, commands, devices, events, health
+from api.services import automation_service, device_service, mqtt_service
 
 
 logging.basicConfig(level=logging.INFO)
@@ -33,9 +33,12 @@ async def lifespan(app: FastAPI):
         # The API can still serve requests while MQTT is unavailable.
         logger.exception("MQTT is unavailable; API will continue running")
 
+    automation_task = asyncio.create_task(automation_service.run_forever())
+
     try:
         yield
     finally:
+        automation_task.cancel()
         mqtt_service.disconnect_mqtt()
         device_service.main_loop = None
         logger.info("Smart-home API stopped")
@@ -76,6 +79,8 @@ app.include_router(health.router)
 app.include_router(devices.router)
 app.include_router(commands.router)
 app.include_router(ai.router)
+app.include_router(events.router)
+app.include_router(automations.router)
 
 
 @app.websocket("/ws")

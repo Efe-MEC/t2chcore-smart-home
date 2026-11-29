@@ -10,10 +10,15 @@ async function request(endpoint, options = {}) {
     });
 
     if (!response.ok) {
-        const detail = await response.text();
-        throw new Error(
-            `API request failed (${response.status}): ${detail || response.statusText}`
-        );
+        const body = await response.text();
+        let detail = body;
+        try {
+            const parsed = JSON.parse(body);
+            if (typeof parsed?.detail === "string") detail = parsed.detail;
+        } catch {
+            // Not JSON; show the raw text.
+        }
+        throw new Error(detail || `İstek başarısız (${response.status}).`);
     }
 
     if (response.status === 204) {
@@ -72,5 +77,35 @@ export async function sendAIMessage({ message, history = [] }) {
     return request("/ai/chat", {
         method: "POST",
         body: JSON.stringify({ message, history })
+    });
+}
+
+export async function getEvents(limit = 30) {
+    const result = await request(`/events?limit=${limit}`);
+    return result.events ?? [];
+}
+
+export async function getAutomations() {
+    const result = await request("/automations");
+    return result.automations ?? [];
+}
+
+export async function createAutomation(automation) {
+    return request("/automations", {
+        method: "POST",
+        body: JSON.stringify(automation),
+    });
+}
+
+export async function setAutomationEnabled(id, enabled) {
+    return request(`/automations/${encodeURIComponent(id)}`, {
+        method: "PATCH",
+        body: JSON.stringify({ enabled }),
+    });
+}
+
+export async function deleteAutomation(id) {
+    return request(`/automations/${encodeURIComponent(id)}`, {
+        method: "DELETE",
     });
 }

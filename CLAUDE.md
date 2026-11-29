@@ -37,7 +37,17 @@ docker compose restart smart-home-app # pick up Python/static changes (code is C
 
 The dashboard is at `http://<board>:8082/` (host 8082 → container 8080). The OpenAPI docs are at `/docs`. To run the API outside Docker, use `uvicorn api.app:app --app-dir python`. Before you do, override the container paths in `STATIC_DIR` and `SMART_HOME_DB` and set `MQTT_HOST`, because the defaults in `api/core/config.py` point at `/app/...`.
 
-The only tests cover the sensor gateway: `python3 tests/test_sensor_gateway.py` (plain asserts, no pytest needed). There are no linters or CI.
+Tests (no pytest needed, no linters or CI):
+
+```bash
+python3 tests/test_sensor_gateway.py
+```
+
+```bash
+docker run --rm -v "$PWD:/src:ro" -w /src -e PYTHONPATH=/src/python t2chcore-smart-home-smart-home-app:latest python -m unittest discover -s tests/api -t .
+```
+
+The second command runs the API tests (`tests/api/`) inside the API image, which has fastapi, paho and tzdata; rebuild the image first if `requirements.txt` changed. `tests/api/helpers.py` points the DB at a temp file and mocks MQTT publishing. Run a single module with `python -m unittest tests.api.test_automations`.
 
 The compose project is named `t2chcore-smart-home-stack` on purpose. App Lab uses the folder name `t2chcore-smart-home` as its own compose project. If the two names match, `arduino-app-cli app start` removes the stack's containers as orphans.
 
@@ -70,6 +80,15 @@ Arduino sketches for the light (`isik_dugumu`), boiler (`kombi_dugumu`) and smar
 - WebSocket `/ws` sends `{"type": "devices", "devices": [...]}` on connect and on every update.
 
 **Commands** go out on `home/<room>/<device_id>/set` with payload `{"state": "ON"|"OFF"}` at QoS 1 (`mqtt_service.publish_device_command`). The REST entry point is `POST /api/devices/{id}/command`. The API only publishes: the device's actual state comes back later through `.../state`.
+
+**Commands go through `command_service.send_command()`**, whether they come from the REST endpoint, the assistant or automations. It refuses any ON (except for `alarm-buzzer`) while `gas-sensor` is `ALARM` and logs mutes and blocked commands to the event log. Do not call `mqtt_service.publish_device_command` directly from new code.
+
+**Events and automations:**
+- `event_service.on_state_change`, called from `mqtt_service.on_message`, writes alarm start/end rows to the `events` table and pushes `{"type":"event"}` over the WebSocket.
+- `sensor_status.py` is the one place that says which sensor states are alarms.
+- `automation_service` runs every 20 s as a lifespan task. It supports two rule kinds: `schedule` (daily at HH:MM) and `dusk` (light sensor below a threshold).
+- Times are in `APP_TIMEZONE` (default `Europe/Istanbul`, because the board runs on UTC).
+- `database.get_db()` is a context manager that commits and closes; keep using `with get_db() as connection:`.
 
 **AI assistant** (`POST /api/ai/chat` in `routers/ai.py`) tries three handlers in order, and the first non-`None` result wins:
 1. `command_intent_service.handle_natural_language_command`: a rule-based Turkish intent parser. It ASCII-folds text and matches the `TYPE_ALIASES`, `ROOM_ALIASES` and `ON_/OFF_PATTERNS` tables, then publishes over MQTT. To support new phrasings or rooms, edit these tables.

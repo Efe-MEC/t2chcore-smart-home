@@ -2,8 +2,8 @@
 import re
 import unicodedata
 
+from api.services.command_service import CommandBlocked, send_command
 from api.services.device_service import get_device_snapshot
-from api.services.mqtt_service import publish_device_command
 
 
 TYPE_ALIASES = {
@@ -362,10 +362,12 @@ def handle_natural_language_command(
         )
 
     try:
-        publish_device_command(
-            room=str(device["room"]),
+        send_command(device, state, source="asistan")
+    except CommandBlocked as exc:
+        return make_response(
+            str(exc),
+            "blocked",
             device_id=device_id,
-            state=state,
         )
     except RuntimeError:
         return make_response(

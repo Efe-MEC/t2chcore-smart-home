@@ -314,6 +314,35 @@ body.editing .delete-button { display: inline-flex; min-height: 30px; padding: 0
 .form-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .form-note { color: var(--muted); font-size: .84rem; flex: 1 1 280px; }
 
+/* ------------------------------------------------------------ automations */
+.automation-list { display: flex; flex-direction: column; gap: 8px; }
+.automation-row {
+    display: flex; align-items: center; gap: 12px;
+    padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius);
+    background: var(--surface);
+}
+.automation-row[data-enabled="false"] { background: var(--surface-2); }
+.automation-row[data-enabled="false"] .automation-text { opacity: .6; }
+.automation-text { flex: 1; min-width: 0; }
+.automation-device { font-weight: 650; overflow-wrap: anywhere; }
+.automation-rule { font-size: .86rem; color: var(--muted); }
+.automation-row .delete-button { display: inline-flex; min-height: 30px; padding: 0 10px; font-size: .82rem; }
+.field[hidden] { display: none; }
+
+/* ------------------------------------------------------------ events */
+.event-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.event {
+    display: grid; grid-template-columns: auto auto 1fr; gap: 10px; align-items: baseline;
+    padding: 8px 2px; border-bottom: 1px solid var(--line); font-size: .9rem;
+}
+.event:last-child { border-bottom: none; }
+.event-time { font-family: var(--mono); font-size: .8rem; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.event-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--info); align-self: center; }
+.event[data-level="warning"] .event-dot { background: var(--warn); }
+.event[data-level="alarm"] .event-dot { background: var(--alarm); }
+.event[data-level="alarm"] .event-text { color: var(--alarm); font-weight: 600; }
+.event-text { min-width: 0; overflow-wrap: anywhere; }
+
 /* ------------------------------------------------------------ assistant */
 .assistant {
     background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);

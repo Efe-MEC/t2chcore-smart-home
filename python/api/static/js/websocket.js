@@ -8,6 +8,7 @@ const MAX_RECONNECT_DELAY = 30000;
 
 export function connectWebSocket({
     onDevices,
+    onEvent,
     onStatus,
 } = {}) {
     manuallyStopped = false;
@@ -47,6 +48,8 @@ export function connectWebSocket({
                 Array.isArray(message.devices)
             ) {
                 onDevices?.(message.devices);
+            } else if (message.type === "event" && message.event) {
+                onEvent?.(message.event);
             }
         } catch (error) {
             console.error("WebSocket mesajı okunamadı:", error);
@@ -57,7 +60,7 @@ export function connectWebSocket({
         onStatus?.("disconnected");
 
         if (!manuallyStopped) {
-            scheduleReconnect({ onDevices, onStatus });
+            scheduleReconnect({ onDevices, onEvent, onStatus });
         }
     });
 
