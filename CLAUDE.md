@@ -35,7 +35,7 @@ docker compose restart smart-home-app # pick up Python/static changes (code is C
 
 The dashboard is at `http://<board>:8082/` (host 8082 → container 8080). The OpenAPI docs are at `/docs`. To run the API outside Docker, use `uvicorn api.app:app --app-dir python`. Before you do, override the container paths in `STATIC_DIR` and `SMART_HOME_DB` and set `MQTT_HOST`, because the defaults in `api/core/config.py` point at `/app/...`.
 
-There are no tests, linters, or CI in this repo.
+The only tests cover the sensor gateway: `python3 tests/test_sensor_gateway.py` (plain asserts, no pytest needed). There are no linters or CI.
 
 The compose project is named `t2chcore-smart-home-stack` on purpose. App Lab uses the folder name `t2chcore-smart-home` as its own compose project. If the two names match, `arduino-app-cli app start` removes the stack's containers as orphans.
 
