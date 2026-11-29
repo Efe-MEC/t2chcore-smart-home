@@ -12,7 +12,7 @@ export const BUZZER_ID = "alarm-buzzer";
 const SAFETY = [
     { id: "gas-sensor", name: "Doğalgaz", icon: "flame" },
     { id: "quake-sensor", name: "Deprem", icon: "quake" },
-    { id: "water-tank", name: "Su deposu", icon: "drop" },
+    { id: "water-leak", name: "Su basması", icon: "drop" },
 ];
 const SAFETY_IDS = new Set([...SAFETY.map((item) => item.id), BUZZER_ID]);
 
@@ -111,10 +111,9 @@ function safetyStatus(id, device) {
         if (state === "NORMAL") return { level: "ok", label: "Normal", detail: "Sarsıntı yok." };
     }
 
-    if (id === "water-tank") {
-        if (state === "HIGH") return { level: "alarm", alarm: true, label: "Taşma", detail: "Su üst seviyeye ulaştı." };
-        if (state === "LOW") return { level: "warn", alarm: true, label: "Su azaldı", detail: "Depo alt seviyenin altında." };
-        if (state === "NORMAL") return { level: "ok", label: "Normal", detail: "Seviye normal." };
+    if (id === "water-leak") {
+        if (state === "LEAK") return { level: "alarm", alarm: true, label: "Su algılandı", detail: "Ana vanayı kapat, sudaki prizlere ve cihazlara dokunma." };
+        if (state === "DRY") return { level: "ok", label: "Kuru", detail: "Su sızıntısı yok." };
     }
 
     return { level: "off", label: "Veri yok", detail: `Bilinmeyen durum: ${state}` };

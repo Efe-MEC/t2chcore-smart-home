@@ -39,7 +39,7 @@ class SensorQuestionTests(ApiTestCase):
     def setUp(self):
         super().setUp()
         self.add_device("gas-sensor", "NORMAL", type="sensor")
-        self.add_device("water-tank", "LOW", type="sensor", room="bathroom")
+        self.add_device("water-leak", "LEAK", type="sensor", room="bathroom")
         self.add_device("quake-sensor", "NO_SENSOR", type="sensor", online=False, room="hallway")
         self.add_device("light-sensor", "23%", type="sensor", room="living-room")
 
@@ -50,7 +50,7 @@ class SensorQuestionTests(ApiTestCase):
         self.assertIn("Gaz algılanmadı", self.answer("Gaz durumu ne?"))
 
     def test_water(self):
-        self.assertIn("azaldı", self.answer("Su deposu dolu mu?"))
+        self.assertIn("SU BASMASI", self.answer("Banyoda su sızıntısı var mı?"))
 
     def test_quake_without_sensor(self):
         self.assertIn("takılı değil", self.answer("Deprem sensörü çalışıyor mu?"))
@@ -59,7 +59,7 @@ class SensorQuestionTests(ApiTestCase):
         self.assertIn("%23", self.answer("Ne kadar aydınlık?"))
 
     def test_alarm_summary(self):
-        self.assertIn("Su deposu azaldı", self.answer("Alarm var mı?"))
+        self.assertIn("Su basması algılandı", self.answer("Alarm var mı?"))
 
     def test_connectivity_question_still_works(self):
         self.assertIn("çevrimiçi", self.answer("Hangi cihazlar çevrimiçi?"))

@@ -17,7 +17,7 @@ Nothing leaves the house: no cloud account, no internet connection is needed. Th
 | **Presence automations** | Light on when someone enters (optionally only when it is dark), off after the room has been empty for N minutes. |
 | **Offline voice commands** | `keyword_spotting` Brick runs an Edge Impulse model on the UNO Q with a USB microphone. Keywords start scenes: *Uyanma modu* (wake-up: lights on), *İyi geceler* (good night: lights off). |
 | **Local AI assistant** | Turkish chat on the dashboard. Rule-based parsers control devices and answer sensor questions; Qwen2.5-1.5B on llama.cpp (on the UNO Q) handles free chat. The LLM never switches devices. |
-| **Safety alarms on the MCU** | MQ-4 gas, STA/LTA earthquake detection with an accelerometer, water tank float switches. The STM32 decides alarms and drives the buzzer itself, so alarms work with Linux, Docker or Wi-Fi down. |
+| **Safety alarms on the MCU** | MQ-4 gas, STA/LTA earthquake detection with an accelerometer, two floor water leak (flood) sensors. The STM32 decides alarms and drives the buzzer itself, so alarms work with Linux, Docker or Wi-Fi down. |
 | **Safety interlock** | During a gas or earthquake alarm the boiler and the smart plug are switched off and nothing can be switched on (dashboard, assistant, automations and scenes all go through one guarded command path). |
 | **Dashboard** | Live state over WebSocket, safety tiles and alarm banner, rooms, learned routines, automations, event history. Works on a phone, light and dark mode, no CDN. |
 
@@ -25,7 +25,7 @@ Nothing leaves the house: no cloud account, no internet connection is needed. Th
 
 The project uses both halves of the board for what each does best:
 
-- **STM32U585 MCU (Zephyr sketch):** real-time sensing and the alarm decisions: gas threshold with hysteresis and a 3 min sensor warm-up, 100 Hz accelerometer sampling with a STA/LTA earthquake trigger, debounced float switches, buzzer patterns, physical mute button. Independent of Linux.
+- **STM32U585 MCU (Zephyr sketch):** real-time sensing and the alarm decisions: gas threshold with hysteresis and a 3 min sensor warm-up, 100 Hz accelerometer sampling with a STA/LTA earthquake trigger, debounced water leak sensors, buzzer patterns, physical mute button. Independent of Linux.
 - **QRB2210 MPU (Debian Linux):** the App Lab gateway (Router Bridge → MQTT), Edge Impulse keyword spotting, Mosquitto, the FastAPI backend with SQLite, routine learning and the llama.cpp language model, all in Docker.
 - **Router Bridge** connects them: the sketch sends `Bridge.notify` reports, Python calls back with `Bridge.call` (mute, buzzer test, gas thresholds).
 
@@ -35,7 +35,7 @@ The project uses both halves of the board for what each does best:
 flowchart LR
   subgraph UNOQ["Arduino UNO Q"]
     subgraph MCU["STM32 MCU · sketch/"]
-      S[MQ-4 · LDR · floats<br/>Modulino Movement] --> A[Alarm logic<br/>+ buzzer]
+      S[MQ-4 · LDR · leak sensors<br/>Modulino Movement] --> A[Alarm logic<br/>+ buzzer]
     end
     subgraph MPU["Linux MPU"]
       G[App Lab gateway<br/>python/main.py]
@@ -87,7 +87,7 @@ Full list with quantities: [`docs/malzeme-listesi.md`](docs/malzeme-listesi.md).
 |---|---|---|---|
 | A | [MQ-4 gas → A0](docs/semalar/A-dogalgaz-mq4.png) | F | [ESP32 light relay](docs/semalar/F-esp32-isik.png) |
 | B | [LDR → A1](docs/semalar/B-isik-ldr.png) | G | [ESP32 boiler relay](docs/semalar/G-esp32-kombi.png) |
-| C | [Float switches → D2/D3](docs/semalar/C-su-seviyesi.png) | H | [ESP32 smart plug + contactor](docs/semalar/H-esp32-akilli-priz.png) |
+| C | [Water leak sensors → D2/D3](docs/semalar/C-su-basmasi.png) | H | [ESP32 smart plug + contactor](docs/semalar/H-esp32-akilli-priz.png) |
 | D | [Modulino Movement → Qwiic](docs/semalar/D-deprem-ivmeolcer.png) | I | [ESP32 + LD2410 presence](docs/semalar/I-esp32-varlik-ld2410.png) |
 | E | [Buzzer (D6) + mute button (D7)](docs/semalar/E-alarm-buzzer.png) | | |
 

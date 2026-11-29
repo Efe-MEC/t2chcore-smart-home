@@ -10,7 +10,7 @@ from api.services.device_service import get_device, get_device_snapshot
 
 GAS_ID = "gas-sensor"
 QUAKE_ID = "quake-sensor"
-WATER_ID = "water-tank"
+LEAK_ID = "water-leak"
 LIGHT_ID = "light-sensor"
 BUZZER_ID = "alarm-buzzer"
 # Keyword spotting on the UNO Q (python/main.py) publishes as this device.
@@ -20,16 +20,13 @@ VOICE_ID = "voice-hub"
 ALARM_STATES = {
     GAS_ID: {"ALARM": ("alarm", "Gaz algılandı")},
     QUAKE_ID: {"ALARM": ("alarm", "Sarsıntı algılandı")},
-    WATER_ID: {
-        "HIGH": ("alarm", "Su deposu taştı"),
-        "LOW": ("warning", "Su deposu azaldı"),
-    },
+    LEAK_ID: {"LEAK": ("alarm", "Su basması algılandı")},
 }
 
 ALARM_END_MESSAGES = {
     GAS_ID: "Gaz alarmı sona erdi",
     QUAKE_ID: "Sarsıntı alarmı sona erdi",
-    WATER_ID: "Su seviyesi normale döndü",
+    LEAK_ID: "Su basması sona erdi, zemin kuru",
 }
 
 # Turkish room names, the same as ROOM_NAMES in static/js/devices.js.
@@ -98,10 +95,9 @@ def describe(device_id: str, device: dict | None) -> str:
             "NORMAL": "Sarsıntı yok, durum normal.",
             "ALARM": "SARSINTI ALGILANDI! Çök, kapan, tutun.",
         },
-        WATER_ID: {
-            "NORMAL": "Su deposu normal seviyede.",
-            "LOW": "Su deposu azaldı, alt seviyenin altında.",
-            "HIGH": "Su deposu taşma seviyesinde!",
+        LEAK_ID: {
+            "DRY": "Su sızıntısı yok, zemin kuru.",
+            "LEAK": "SU BASMASI ALGILANDI! Ana vanayı kapat, sudaki prizlere ve cihazlara dokunma.",
         },
     }
     return texts.get(device_id, {}).get(state, f"Bilinmeyen durum: {state}.")

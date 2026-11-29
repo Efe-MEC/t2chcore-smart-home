@@ -8,7 +8,7 @@ from api.services.sensor_status import (
     GAS_ID,
     LIGHT_ID,
     QUAKE_ID,
-    WATER_ID,
+    LEAK_ID,
     alarm_for,
     describe,
     light_percent,
@@ -28,7 +28,7 @@ def _normalize(text: str) -> str:
 SENSOR_TOPICS = (
     (GAS_ID, ("gaz", "dogalgaz")),
     (QUAKE_ID, ("deprem", "sarsinti")),
-    (WATER_ID, ("su depo", "depo", "su seviye", "tasma", "su azal")),
+    (LEAK_ID, ("su basma", "su bas", "sizinti", "su kacag", "su kacir", "su sizdir", "su var mi")),
 )
 LIGHT_TERMS = ("isik seviye", "aydinlik", "karanlik", "isik sensor", "isik ne kadar", "isik yuzde")
 SUMMARY_TERMS = ("alarm var", "alarm durumu", "guvenlik", "guvende", "her sey yolunda", "tehlike")

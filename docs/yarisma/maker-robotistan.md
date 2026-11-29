@@ -25,7 +25,7 @@ Takım Üyeleri: [Ad Soyad, Ad Soyad, Ad Soyad]
 Proje Kategorisi: IoT & Ev Otomasyonu
 Kısa Proje Açıklaması: Arduino UNO Q üzerinde internetsiz çalışan, mmWave varlık radarlarıyla odadaki hareketsiz kişiyi de algılayan, günlük rutinleri öğrenip otomasyona çeviren, Edge Impulse ile kart üzerinde sesli komut alan ve gaz/deprem/su alarmlarını mikrodenetleyicide çalıştıran akıllı ev sistemi.
 
-Kullanılan Cihaz ve Bileşenler: Arduino UNO Q, Arduino Modulino Movement, MQ-4 gaz sensörü, LDR, şamandıra şalter, aktif buzzer, S8050 transistör, USB mikrofon, ESP32 DevKitC, HLK-LD2410 mmWave radar, HLK-PM01, röle modülü, kontaktör
+Kullanılan Cihaz ve Bileşenler: Arduino UNO Q, Arduino Modulino Movement, MQ-4 gaz sensörü, LDR, su basması (yağmur/su algılama) sensörü, aktif buzzer, S8050 transistör, USB mikrofon, ESP32 DevKitC, HLK-LD2410 mmWave radar, HLK-PM01, röle modülü, kontaktör
 Kullanılan Donanım/Araçlar: Havya, multimetre[, 3D yazıcı]
 Kullanılan Yazılım ve Platformlar: Arduino App Lab, Arduino CLI, Arduino IDE, Edge Impulse, Python, FastAPI, Docker, Mosquitto (MQTT), llama.cpp, SQLite, GitHub
 
@@ -61,7 +61,7 @@ T2chCore tamamen tek bir **Arduino UNO Q** üzerinde, buluta bağlanmadan çalı
 - **Hareketsiz olsanız da odada olduğunuzu bilir.** ESP32 düğümlerindeki mmWave radarlar (HLK-LD2410) nefes almaya kadar küçük hareketleri algılar. Kitap okuyan ya da uyuyan kişi "odada" sayılır.
 - **Rutinleri öğrenir ve uygular.** Her oda girişi kaydedilir. Biri çoğu sabah 08.05 civarında yatak odasına giriyorsa sistem bunu fark eder ve otomasyona çevirmeyi önerir: odaya girince ışığı yak ya da kombiyi 30 dakika önceden çalıştır.
 - **İnternetsiz dinler.** Edge Impulse ile eğitilen anahtar kelime modeli doğrudan UNO Q'da çalışır. Uyanma kelimesi "Uyanma modu"nu başlatır, "İyi geceler" ışıkları kapatır. Ses karttan dışarı çıkmaz.
-- **Evi mikrodenetleyicide korur.** Gaz (MQ-4), deprem (ivmeölçer, STA/LTA) ve su seviyesi alarmlarına STM32 karar verir. Linux, Docker ya da ağ çökse bile buzzer çalar. Gaz ya da deprem alarmında kombi ve priz kapatılır, hiçbir cihaz açılamaz.
+- **Evi mikrodenetleyicide korur.** Gaz (MQ-4), deprem (ivmeölçer, STA/LTA) ve su basması alarmlarına STM32 karar verir. Linux, Docker ya da ağ çökse bile buzzer çalar. Gaz ya da deprem alarmında kombi ve priz kapatılır, hiçbir cihaz açılamaz.
 - **Türkçe cevap verir.** Yerel bir dil modeli (Qwen2.5-1.5B, llama.cpp) UNO Q'da sohbet eder. Cihaz kontrolü ve sensör cevapları kurallı kod ile verilir; model yanlışlıkla bir ısıtıcıyı açamaz.
 
 [VİDEO: demo]
@@ -74,7 +74,7 @@ T2chCore tamamen tek bir **Arduino UNO Q** üzerinde, buluta bağlanmadan çalı
 
 | Taraf | Görevi |
 |---|---|
-| **STM32U585 mikrodenetleyici** (Zephyr sketch) | Gaz sensörü, LDR, şamandıralar ve Modulino Movement ivmeölçerini (100 Hz) okur. Gaz, deprem ve su alarmlarına karar verir, buzzer desenlerini çalar, susturma butonunu yönetir. |
+| **STM32U585 mikrodenetleyici** (Zephyr sketch) | Gaz sensörü, LDR, iki su basması sensörü ve Modulino Movement ivmeölçerini (100 Hz) okur. Gaz, deprem ve su alarmlarına karar verir, buzzer desenlerini çalar, susturma butonunu yönetir. |
 | **QRB2210 mikroişlemci** (Linux) | App Lab köprüsü (Router Bridge → MQTT), Edge Impulse anahtar kelime algılama, Mosquitto MQTT sunucusu, SQLite'lı FastAPI arka ucu, rutin öğrenme, otomasyonlar, llama.cpp dil modeli ve web paneli. |
 
 İki taraf **Router Bridge** ile konuşur: sketch ölçümleri `Bridge.notify` ile gönderir, Python alarmı susturmak ya da buzzer testi için `Bridge.call` kullanır.
@@ -91,7 +91,7 @@ T2chCore tamamen tek bir **Arduino UNO Q** üzerinde, buluta bağlanmadan çalı
 
 ### Yapım aşamaları
 
-1. **UNO Q sensör kartı.** [FOTOĞRAF] MQ-4, 10 k/20 k bölücüyle A0'a (modül 5 V'a kadar çıkış verir, MCU pinleri 3,3 V). LDR bölücüsü A1'e. İki şamandıra D2/D3'e. Modulino Movement Qwiic'e. Buzzer S8050 transistörle D6'ya, susturma butonu D7'ye.
+1. **UNO Q sensör kartı.** [FOTOĞRAF] MQ-4, 10 k/20 k bölücüyle A0'a (modül 5 V'a kadar çıkış verir, MCU pinleri 3,3 V). LDR bölücüsü A1'e. İki su basması sensörü modülü (LM393, algılama plakaları zeminde) D2/D3'e. Modulino Movement Qwiic'e. Buzzer S8050 transistörle D6'ya, susturma butonu D7'ye.
 2. **ESP32 röle düğümleri.** [FOTOĞRAF] Her düğüm HLK-PM01 ile şebekeden beslenir ve bir röle sürer: ışık, kombinin oda termostatı klemensi (kuru kontak, kombi kendi kontrolünü korur) ve ağır yükler için 25 A kontaktörlü priz.
 3. **Varlık düğümü.** [FOTOĞRAF] LD2410, ESP32'nin 5 V pininden beslenir, OUT ucu GPIO25'e. Yerden 1–1,5 m yükseğe, odayı görecek şekilde monte edilir.
 4. **Ses merkezi.** [FOTOĞRAF] USB mikrofon, USB-C hub üzerinden UNO Q'ya.
@@ -105,7 +105,7 @@ Tüm devre şemaları ekteki dosyalarda ve depoda (`docs/semalar/`, A–I şemal
 |---|---|
 | A0 | MQ-4 analog çıkışı, 10 kΩ / 20 kΩ bölücü |
 | A1 | LDR / 10 kΩ bölücü |
-| D2 / D3 | Alt ve üst şamandıra, GND'ye |
+| D2 / D3 | Su basması sensörü modülleri (DO, su varken LOW) |
 | D6 | Buzzer sürücü transistör (1 kΩ baz direnci) |
 | D7 | Susturma butonu, GND'ye |
 | Qwiic | Modulino Movement (LSM6DSOX) |
@@ -114,7 +114,7 @@ Tüm devre şemaları ekteki dosyalarda ve depoda (`docs/semalar/`, A–I şemal
 
 ### Yazılım
 
-- **Sketch (`sketch/`):** bloklamayan döngü, histerezisli alarm mantığı, gaz sensörü için 3 dakikalık ısınma, önceliğe göre buzzer desenleri (gaz > deprem > su), 5 dakikalık susturma.
+- **Sketch (`sketch/`):** bloklamayan döngü, histerezisli alarm mantığı, gaz sensörü için 3 dakikalık ısınma, önceliğe göre buzzer desenleri (gaz > deprem > su basması), 5 dakikalık susturma.
 - **App Lab köprüsü (`python/main.py`):** Bridge raporlarını MQTT'ye aktarır, 20 s veri gelmeyen sensörü çevrimdışı yapar, güvenlik kapatmasını yürütür, anahtar kelime algılamayı başlatır.
 - **Arka uç (`python/api/`):** FastAPI, SQLite, MQTT istemcisi, WebSocket ile anlık güncelleme, otomasyon motoru, rutin öğrenme, sahneler, olay geçmişi, Türkçe asistan.
 - **ESP32 (`esp32/`):** Wi-Fi, son vasiyetli (LWT) MQTT, 60 s durum yayını ve kablosuz güncelleme için ortak `T2chNode` kütüphanesi. Röle ve butonlar Wi-Fi olmadan da çalışır.

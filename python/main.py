@@ -96,7 +96,7 @@ client.on_message = on_message
 # Names must match the Bridge.notify calls in sketch/sketch.ino.
 Bridge.provide("gas_update", gateway.on_gas_update)
 Bridge.provide("light_update", gateway.on_light_update)
-Bridge.provide("water_update", gateway.on_water_update)
+Bridge.provide("leak_update", gateway.on_leak_update)
 Bridge.provide("quake_update", gateway.on_quake_update)
 Bridge.provide("alarm_event", gateway.on_alarm_event)
 Bridge.provide("alarm_muted", gateway.on_alarm_muted)

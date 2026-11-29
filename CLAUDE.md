@@ -11,11 +11,11 @@ A local, Turkish-language smart-home dashboard for the Arduino UNO Q. The projec
 
 ### UNO Q sensor board (sketch + gateway)
 
-- **Pins:** MQ-4 gas on A0 (through a 10k/20k divider), LDR on A1, float switches on D2/D3, buzzer transistor on D6, mute button on D7, Modulino Movement on Qwiic (`Wire1`). The schematics are in `docs/semalar/*.png` and `docs/devre-semalari.html`, which has the same drawings as inline SVG.
-- **Alarm logic lives in the sketch.** The sketch decides gas, earthquake (STA/LTA) and water alarms and drives the buzzer itself, so alarms work while Linux, Docker or MQTT are down. Python only forwards reports.
-- **Bridge names must match on both sides.** The sketch notifies `gas_update`, `light_update`, `water_update`, `quake_update`, `alarm_event` and `alarm_muted` (physical button only), and provides `mute_alarm`, `buzzer_test` and `set_gas_thresholds`. They are listed at the top of `sketch.ino`.
+- **Pins:** MQ-4 gas on A0 (through a 10k/20k divider), LDR on A1, two water leak sensors (LM393 module DO, LOW when wet) on D2/D3, buzzer transistor on D6, mute button on D7, Modulino Movement on Qwiic (`Wire1`). The schematics are in `docs/semalar/*.png` and `docs/devre-semalari.html`, which has the same drawings as inline SVG.
+- **Alarm logic lives in the sketch.** The sketch decides gas, earthquake (STA/LTA) and water leak alarms (alarm type `water`) and drives the buzzer itself, so alarms work while Linux, Docker or MQTT are down. Python only forwards reports.
+- **Bridge names must match on both sides.** The sketch notifies `gas_update`, `light_update`, `leak_update`, `quake_update`, `alarm_event` and `alarm_muted` (physical button only), and provides `mute_alarm`, `buzzer_test` and `set_gas_thresholds`. They are listed at the top of `sketch.ino`.
 - **MQTT mapping** is in `python/sensor_gateway.py`. That file has no Arduino imports, so it can be tested on the host.
-  - The devices are `gas-sensor`, `light-sensor`, `water-tank`, `quake-sensor` and `alarm-buzzer`. Their rooms can be overridden with `*_ROOM` env vars.
+  - The devices are `gas-sensor`, `light-sensor`, `water-leak` (`DRY`/`LEAK`, either probe wet), `quake-sensor` and `alarm-buzzer`. Their rooms can be overridden with `*_ROOM` env vars.
   - On `alarm-buzzer/set`, `OFF` mutes the alarms and `ON` plays a 1 s test beep.
   - `gas-sensor/set` takes `{"alarm_raw", "clear_raw"}`.
 - **Safety interlock:** in `sensor_gateway.py`, a gas or earthquake alarm sends a non-retained `{"state":"OFF"}` to every device in `SAFETY_SHUTOFF_DEVICES`. The default is `kitchen/kombi,kitchen/kitchen-plug`; set it to an empty string to disable the interlock. The command is sent when the alarm starts and again every 30 s heartbeat while it lasts. Water alarms do not trigger it.
@@ -111,7 +111,7 @@ The LLM never controls devices. Only handler 1 does. Errors are mapped as follow
 
 **Frontend** (`python/api/static/`) is vanilla ES modules with no build step:
 - `index.html` holds all the markup; `css/app.css` holds all styles (light and dark via `prefers-color-scheme`). No external fonts or CDNs, because the panel must work on a LAN without internet.
-- `devices.js` renders everything from the device list. The UNO Q devices (`gas-sensor`, `quake-sensor`, `water-tank`, `alarm-buzzer`) go to the safety section and the alarm banner, and their state strings are interpreted in `safetyStatus()`. The backend reads the same strings in `sensor_status.py`, so change both together. All other devices are grouped by room; `sensor` devices show their value, other types get an ON/OFF switch that is disabled while offline.
+- `devices.js` renders everything from the device list. The UNO Q devices (`gas-sensor`, `quake-sensor`, `water-leak`, `alarm-buzzer`) go to the safety section and the alarm banner, and their state strings are interpreted in `safetyStatus()`. The backend reads the same strings in `sensor_status.py`, so change both together. All other devices are grouped by room; `sensor` devices show their value, other types get an ON/OFF switch that is disabled while offline.
 - The WebSocket pushes the full device list every few seconds, so cards are re-rendered often. UI state that must survive a re-render (delete confirmation, focus) is kept in module variables, not in the DOM.
 - `routines.js` shows learned routines and turns one into a `routine` automation. Presence and voice-hub states get Turkish labels from `STATE_LABELS` in `devices.js`.
 - `api.js` wraps `fetch`, `websocket.js` handles live updates, and `assistant.js` holds the chat UI plus browser `SpeechRecognition` voice input (that one uses the browser's cloud service; the offline path is the voice hub).

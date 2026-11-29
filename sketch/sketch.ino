@@ -3,8 +3,8 @@
 // Pin map (see docs/semalar/):
 //   A0  MQ-4 analog output through a 10k/20k divider   (A)
 //   A1  LDR / 10k divider midpoint                       (B)
-//   D2  lower float switch, INPUT_PULLUP                 (C)
-//   D3  upper float switch, INPUT_PULLUP                 (C)
+//   D2  water leak sensor 1 DO (LM393 module), INPUT_PULLUP (C)
+//   D3  water leak sensor 2 DO (LM393 module), INPUT_PULLUP (C)
 //   D6  buzzer transistor base through 1k                (E)
 //   D7  alarm mute button, INPUT_PULLUP                  (E)
 //   Qwiic (Wire1)  Modulino Movement                     (D)
@@ -15,7 +15,7 @@
 // Bridge notifications sent to Python:
 //   gas_update(raw:int, alarm:bool, warming_up:bool)
 //   light_update(raw:int)
-//   water_update(level:String "low"|"normal"|"high", alarm:bool)
+//   leak_update(wet1:bool, wet2:bool)    alarm = wet1 || wet2
 //   quake_update(peak_g:float, alarm:bool, sensor_ok:bool)
 //   alarm_event(type:String "gas"|"quake"|"water", active:bool)
 //   alarm_muted(source:String "button")   only for the physical button;
@@ -32,8 +32,8 @@
 // ---------------------------------------------------------------- pins
 const int PIN_GAS = A0;
 const int PIN_LDR = A1;
-const int PIN_FLOAT_LOW = 2;
-const int PIN_FLOAT_HIGH = 3;
+const int PIN_LEAK_1 = 2;
+const int PIN_LEAK_2 = 3;
 const int PIN_BUZZER = 6;
 const int PIN_MUTE = 7;
 
@@ -50,13 +50,13 @@ int gasClearRaw = 1700;
 // The average must stay above the alarm threshold this long before the alarm starts.
 const unsigned long GAS_CONFIRM_MS = 3000;
 
-// Float switches: the pin level read when the float is under water.
-// With INPUT_PULLUP a closed contact reads LOW. If your float closes when it
-// drops (dry), change the value for that float to HIGH.
-const int FLOAT_LOW_WET_LEVEL = LOW;
-const int FLOAT_HIGH_WET_LEVEL = LOW;
-// The level must be stable this long before it counts (ignores waves).
-const unsigned long WATER_DEBOUNCE_MS = 2000;
+// Water leak sensors (rain/water sensor plate on the floor + LM393 module).
+// The module's DO pin goes LOW when water bridges the plate; set the
+// sensitivity with the module's trimmer. An unplugged sensor reads HIGH
+// (dry) through INPUT_PULLUP, so a missing sensor never raises an alarm.
+const int LEAK_WET_LEVEL = LOW;
+// The reading must be stable this long before it counts (ignores splashes).
+const unsigned long LEAK_DEBOUNCE_MS = 2000;
 
 // Earthquake detection (STA/LTA on the dynamic acceleration, in g).
 const unsigned long QUAKE_SAMPLE_MS = 10;        // 100 Hz
@@ -75,7 +75,7 @@ const unsigned long MUTE_MS = 5UL * 60UL * 1000UL;
 // Report intervals to Python.
 const unsigned long REPORT_GAS_MS = 2000;
 const unsigned long REPORT_LIGHT_MS = 5000;
-const unsigned long REPORT_WATER_MS = 5000;
+const unsigned long REPORT_LEAK_MS = 5000;
 const unsigned long REPORT_QUAKE_MS = 2000;
 
 // ---------------------------------------------------------------- alarms
@@ -253,7 +253,7 @@ void updateLight(unsigned long now) {
   Bridge.notify("light_update", (int)(sum / 8));
 }
 
-// ---------------------------------------------------------------- water
+// ---------------------------------------------------------------- water leak
 struct DebouncedInput {
   int pin;
   int stableLevel;
@@ -265,40 +265,30 @@ struct DebouncedInput {
     if (level != lastLevel) {
       lastLevel = level;
       lastChange = now;
-    } else if (level != stableLevel && now - lastChange >= WATER_DEBOUNCE_MS) {
+    } else if (level != stableLevel && now - lastChange >= LEAK_DEBOUNCE_MS) {
       stableLevel = level;
     }
   }
 };
 
-DebouncedInput floatLow = {PIN_FLOAT_LOW, HIGH, HIGH, 0};
-DebouncedInput floatHigh = {PIN_FLOAT_HIGH, HIGH, HIGH, 0};
-unsigned long waterLastReport = 0;
-String waterLevel = "";
+DebouncedInput leak1 = {PIN_LEAK_1, HIGH, HIGH, 0};
+DebouncedInput leak2 = {PIN_LEAK_2, HIGH, HIGH, 0};
+unsigned long leakLastReport = 0;
+int leakLastMask = -1;
 
-void updateWater(unsigned long now) {
-  floatLow.read(now);
-  floatHigh.read(now);
+void updateLeak(unsigned long now) {
+  leak1.read(now);
+  leak2.read(now);
 
-  bool lowWet = floatLow.stableLevel == FLOAT_LOW_WET_LEVEL;
-  bool highWet = floatHigh.stableLevel == FLOAT_HIGH_WET_LEVEL;
+  bool wet1 = leak1.stableLevel == LEAK_WET_LEVEL;
+  bool wet2 = leak2.stableLevel == LEAK_WET_LEVEL;
+  setAlarm(ALARM_WATER, wet1 || wet2);
 
-  String level;
-  if (highWet) {
-    level = "high";      // overflow
-  } else if (!lowWet) {
-    level = "low";       // tank almost empty
-  } else {
-    level = "normal";
-  }
-
-  bool alarm = level != "normal";
-  setAlarm(ALARM_WATER, alarm);
-
-  if (level != waterLevel || now - waterLastReport >= REPORT_WATER_MS) {
-    waterLevel = level;
-    waterLastReport = now;
-    Bridge.notify("water_update", level, alarm);
+  int mask = (wet1 ? 1 : 0) | (wet2 ? 2 : 0);
+  if (mask != leakLastMask || now - leakLastReport >= REPORT_LEAK_MS) {
+    leakLastMask = mask;
+    leakLastReport = now;
+    Bridge.notify("leak_update", wet1, wet2);
   }
 }
 
@@ -409,8 +399,8 @@ void setup() {
   pinMode(PIN_BUZZER, OUTPUT);
   buzzerWrite(false);
   pinMode(PIN_MUTE, INPUT_PULLUP);
-  pinMode(PIN_FLOAT_LOW, INPUT_PULLUP);
-  pinMode(PIN_FLOAT_HIGH, INPUT_PULLUP);
+  pinMode(PIN_LEAK_1, INPUT_PULLUP);
+  pinMode(PIN_LEAK_2, INPUT_PULLUP);
   analogReadResolution(ADC_BITS);
 
   Bridge.begin();
@@ -433,7 +423,7 @@ void loop() {
   updateMuteButton(now);
   updateGas(now);
   updateLight(now);
-  updateWater(now);
+  updateLeak(now);
   updateQuake(now);
   updateBuzzer(now);
 }

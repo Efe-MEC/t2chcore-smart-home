@@ -19,7 +19,8 @@ g.on_gas_update(2500, True, False); assert last("kitchen/gas-sensor")["state"] =
 assert sum(1 for p in pub if p[0].endswith("availability")) == 1  # no duplicate online
 
 g.on_light_update(4095); assert last("living-room/light-sensor")["state"] == "100%"
-g.on_water_update("high", True); assert last("bathroom/water-tank") == {"state": "HIGH", "level": "high", "alarm": True}
+g.on_leak_update(False, True); assert last("bathroom/water-leak") == {"state": "LEAK", "probes": [False, True]}
+g.on_leak_update(False, False); assert last("bathroom/water-leak")["state"] == "DRY"
 g.on_quake_update(0.0, False, False)
 assert ("home/hallway/quake-sensor/availability", "offline", True) in pub
 assert last("hallway/quake-sensor")["state"] == "NO_SENSOR"
@@ -43,7 +44,7 @@ g2.on_command("home/hallway/alarm-buzzer/set", b'{"state":"OFF"}')  # must not r
 t[0] = STALE_AFTER_SECONDS + 1
 n = len(pub); g.check_stale()
 off = [p for p in pub[n:] if p[1] == "offline"]
-assert {p[0] for p in off} == {"home/kitchen/gas-sensor/availability", "home/living-room/light-sensor/availability", "home/bathroom/water-tank/availability"}, off
+assert {p[0] for p in off} == {"home/kitchen/gas-sensor/availability", "home/living-room/light-sensor/availability", "home/bathroom/water-leak/availability"}, off
 n = len(pub); g.on_mqtt_connected()
 assert ("home/hallway/alarm-buzzer/availability", "online", True) in pub[n:]
 print("all gateway checks passed")
@@ -51,11 +52,11 @@ print("all gateway checks passed")
 # alarm state recovers from periodic reports even if alarm_event was missed
 pub3 = []
 g3 = SensorGateway(lambda tp, p, r: pub3.append((tp, p)), lambda *a: True)
-g3.on_water_update("low", True)
+g3.on_leak_update(True, False)
 assert json.loads([p for t_, p in pub3 if t_.endswith("alarm-buzzer/state")][-1]) == {"state": "ON", "alarms": ["water"]}
 n = len(pub3); g3.on_alarm_event("water", True)
 assert len(pub3) == n  # duplicate event publishes nothing
-g3.on_water_update("normal", False)
+g3.on_leak_update(False, False)
 assert json.loads([p for t_, p in pub3 if t_.endswith("alarm-buzzer/state")][-1])["state"] == "OFF"
 print("alarm sync checks passed")
 
@@ -76,7 +77,7 @@ g5 = SensorGateway(lambda tp, p, r: pub5.append((tp, p, r)), lambda *a: True,
                    clock=lambda: t5[0], shutoff_devices=(kombi, plug))
 def offs(): return [(tp, r) for tp, p, r in pub5 if tp.endswith("/set") and json.loads(p) == {"state": "OFF"}]
 
-g5.on_water_update("high", True)
+g5.on_leak_update(True, True)
 assert offs() == [], "water alarm must not switch devices off"
 g5.on_gas_update(2500, True, False)
 assert offs() == [("home/kitchen/kombi/set", False), ("home/kitchen/kitchen-plug/set", False)], offs()

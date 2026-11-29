@@ -40,7 +40,7 @@ An offline smart home on the UNO Q that learns daily routines from mmWave presen
 | Arduino Modulino Movement | 1 | [Robotistan] |
 | MQ-4 methane / natural gas sensor module | 1 | [Robotistan] |
 | GL5528 photoresistor (LDR) | 1 | [Robotistan] |
-| Float level switch | 2 | [Robotistan] |
+| Rain / water detection sensor (plate + LM393 module) | 2 | [Robotistan] |
 | 5 V active buzzer | 1 | [Robotistan] |
 | S8050 NPN transistor | 1 | [Robotistan] |
 | Push button | 3 | [Robotistan] |
@@ -80,7 +80,7 @@ T2chCore is a smart home that runs entirely on one **Arduino UNO Q**, with no cl
 - **It knows where people are, even when they are still.** mmWave radars (HLK-LD2410) on ESP32 nodes detect breathing-level micro-movement, so a person reading or sleeping is still "in the room".
 - **It learns routines and acts on them.** Each room entry is logged. When someone enters the bedroom around 08:05 on most days, the system notices and offers to automate it: switch the light on when they walk in, or pre-heat the boiler 30 minutes before.
 - **It listens offline.** An Edge Impulse keyword model runs on the UNO Q itself. Saying the wake-up keyword starts *Wake-up mode*; *Good night* switches the lights off. No audio leaves the board.
-- **It guards the home on the microcontroller.** Gas (MQ-4), earthquake (accelerometer, STA/LTA) and water level alarms are decided by the STM32 and ring a buzzer even when Linux, Docker or the network is down. During a gas or earthquake alarm the boiler and smart plug are switched off and nothing can be switched on.
+- **It guards the home on the microcontroller.** Gas (MQ-4), earthquake (accelerometer, STA/LTA) and flood (water leak) alarms are decided by the STM32 and ring a buzzer even when Linux, Docker or the network is down. During a gas or earthquake alarm the boiler and smart plug are switched off and nothing can be switched on.
 - **It answers in Turkish.** A local language model (Qwen2.5-1.5B on llama.cpp) runs on the UNO Q for free chat; device control and sensor answers come from deterministic rules, so the model can never switch on a heater by mistake.
 
 [VIDEO: 1–2 dakikalık demo. Odaya gir → ışık yanar; kitap okurken hareketsiz otur → ışık sönmez; çık → birkaç dakika sonra söner; sesli komut; gaz sensörüne çakmak gazı → buzzer ve kombi kapanır; panelde rutinler.]
@@ -93,7 +93,7 @@ T2chCore is a smart home that runs entirely on one **Arduino UNO Q**, with no cl
 
 | Side | What runs there |
 |---|---|
-| **STM32U585 MCU** (Zephyr sketch) | Reads the gas sensor, LDR, float switches and the Modulino Movement accelerometer at 100 Hz. Decides gas, earthquake and water alarms, plays buzzer patterns, handles the mute button. |
+| **STM32U585 MCU** (Zephyr sketch) | Reads the gas sensor, LDR, two water leak sensors and the Modulino Movement accelerometer at 100 Hz. Decides gas, earthquake and flood alarms, plays buzzer patterns, handles the mute button. |
 | **QRB2210 MPU** (Linux) | App Lab gateway (Router Bridge → MQTT), Edge Impulse keyword spotting, Mosquitto MQTT broker, FastAPI backend with SQLite, routine learner, automations, llama.cpp language model, web dashboard. |
 
 The two halves talk over the **Router Bridge**: the sketch streams readings with `Bridge.notify`; Python mutes the alarm or runs a buzzer test with `Bridge.call`.
@@ -110,7 +110,7 @@ The two halves talk over the **Router Bridge**: the sketch streams readings with
 
 ### Building it
 
-1. **Sensor board on the UNO Q.** [FOTOĞRAF] MQ-4 through a 10 k/20 k divider to A0 (the module outputs up to 5 V, the MCU pins are 3.3 V), LDR divider to A1, two float switches to D2/D3 with internal pull-ups, Modulino Movement on the Qwiic connector, buzzer through an S8050 transistor on D6, mute button on D7.
+1. **Sensor board on the UNO Q.** [FOTOĞRAF] MQ-4 through a 10 k/20 k divider to A0 (the module outputs up to 5 V, the MCU pins are 3.3 V), LDR divider to A1, two water leak sensor modules (LM393, sensing plates on the floor) to D2/D3, Modulino Movement on the Qwiic connector, buzzer through an S8050 transistor on D6, mute button on D7.
 2. **ESP32 relay nodes.** [FOTOĞRAF] Each node is powered from mains by an HLK-PM01 and switches a relay: light, boiler room-thermostat contact (dry contact, the boiler keeps its own control) and a smart plug through a 25 A contactor for heavy loads.
 3. **Presence node.** [FOTOĞRAF] LD2410 powered from the ESP32's 5 V pin, OUT pin to GPIO25. Mounted 1–1.5 m high, facing the room.
 4. **Voice hub.** [FOTOĞRAF] USB microphone on the UNO Q through a USB-C hub.
@@ -126,7 +126,7 @@ All circuit diagrams are in the Downloadable files and in the repository (`docs/
 |---|---|
 | A0 | MQ-4 analog output via 10 kΩ / 20 kΩ divider |
 | A1 | LDR / 10 kΩ divider |
-| D2 / D3 | Low and high float switches to GND |
+| D2 / D3 | Water leak sensor modules (DO, LOW when wet) |
 | D6 | Buzzer driver transistor (1 kΩ base resistor) |
 | D7 | Mute button to GND |
 | Qwiic | Modulino Movement (LSM6DSOX) |
@@ -135,7 +135,7 @@ All circuit diagrams are in the Downloadable files and in the repository (`docs/
 
 ### Software
 
-- **Sketch (`sketch/`):** non-blocking loop, alarm logic with hysteresis and a 3-minute gas sensor warm-up, buzzer patterns by priority (gas > earthquake > water), 5-minute mute.
+- **Sketch (`sketch/`):** non-blocking loop, alarm logic with hysteresis and a 3-minute gas sensor warm-up, buzzer patterns by priority (gas > earthquake > flood), 5-minute mute.
 - **App Lab gateway (`python/main.py`):** forwards Bridge reports to MQTT, marks sensors offline after 20 s without data, runs the safety shutoff, starts keyword spotting.
 - **Backend (`python/api/`):** FastAPI, SQLite, MQTT client, WebSocket push, automations engine, routine learner, scenes, event history, Turkish assistant.
 - **ESP32 (`esp32/`):** shared `T2chNode` library for Wi-Fi, MQTT with last will, a 60 s state heartbeat and over-the-air updates. Relays and buttons keep working without Wi-Fi.

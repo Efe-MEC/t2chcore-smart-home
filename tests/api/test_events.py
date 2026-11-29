@@ -14,12 +14,13 @@ class AlarmEventTests(ApiTestCase):
         self.assertEqual(events[0]["level"], "alarm")
         self.assertEqual(events[0]["message"], "Gaz algılandı")
 
-    def test_water_low_is_a_warning_and_high_an_alarm(self):
-        on_state_change("water-tank", "NORMAL", "LOW")
-        on_state_change("water-tank", "LOW", "HIGH")
+    def test_water_leak_is_an_alarm(self):
+        on_state_change("water-leak", "DRY", "LEAK")
+        on_state_change("water-leak", "LEAK", "DRY")
 
-        levels = [e["level"] for e in reversed(self.events("alarm_start"))]
-        self.assertEqual(levels, ["warning", "alarm"])
+        events = list(reversed(self.events()))
+        self.assertEqual([(e["kind"], e["level"]) for e in events], [("alarm_start", "alarm"), ("alarm_end", "info")])
+        self.assertEqual(events[0]["message"], "Su basması algılandı")
 
     def test_ordinary_changes_are_not_logged(self):
         on_state_change("light-sensor", "20%", "40%")

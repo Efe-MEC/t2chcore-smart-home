@@ -49,13 +49,14 @@ def _device(env_name: str, default_room: str, device_id: str) -> Device:
 # Rooms can be changed with environment variables in .env without code changes.
 GAS = _device("GAS_SENSOR_ROOM", "kitchen", "gas-sensor")
 LIGHT = _device("LIGHT_SENSOR_ROOM", "living-room", "light-sensor")
-WATER = _device("WATER_TANK_ROOM", "bathroom", "water-tank")
+# Two floor water leak sensors; either one wet means LEAK.
+LEAK = _device("WATER_LEAK_ROOM", "bathroom", "water-leak")
 QUAKE = _device("QUAKE_SENSOR_ROOM", "hallway", "quake-sensor")
 BUZZER = _device("ALARM_BUZZER_ROOM", "hallway", "alarm-buzzer")
 # Keyword spotting (Edge Impulse model, USB microphone on the UNO Q).
 VOICE = _device("VOICE_HUB_ROOM", "hallway", "voice-hub")
 
-SENSORS = (GAS, LIGHT, WATER, QUAKE)
+SENSORS = (GAS, LIGHT, LEAK, QUAKE)
 ALARM_TYPES = ("gas", "quake", "water")
 
 # Safety interlock: while one of these alarms is active, the devices below get
@@ -163,15 +164,15 @@ class SensorGateway:
             "percent": percent,
         })
 
-    def on_water_update(self, level, alarm) -> None:
-        level = str(level)
-        self._seen(WATER)
-        self._publish_json(WATER, {
-            "state": level.upper(),
-            "level": level,
-            "alarm": bool(alarm),
+    def on_leak_update(self, wet1, wet2) -> None:
+        probes = [bool(wet1), bool(wet2)]
+        alarm = any(probes)
+        self._seen(LEAK)
+        self._publish_json(LEAK, {
+            "state": "LEAK" if alarm else "DRY",
+            "probes": probes,
         })
-        self._sync_alarm("water", bool(alarm))
+        self._sync_alarm("water", alarm)
 
     def on_quake_update(self, peak_g, alarm, sensor_ok) -> None:
         sensor_ok = bool(sensor_ok)

@@ -13,7 +13,7 @@ Devre şemaları: `docs/semalar/A–I*.png` ve `docs/devre-semalari.html`. Harf 
 | 5 | 20 kΩ direnç (R2) | 1 | MQ-4 bölücüsü | A | 5 V'u 3.3 V'a indirir |
 | 6 | GL5528 LDR | 1 | A1 | B | |
 | 7 | 10 kΩ direnç | 1 | LDR bölücüsü | B | |
-| 8 | Şamandıra şalter (float switch) | 2 | D2 alt, D3 üst | C | Su deposu |
+| 8 | Su basması sensörü: yağmur/su algılama plakası + LM393 modülü (DO çıkışlı) | 2 | D2, D3 | C | Plaka zemine konur, modül 3.3 V ile beslenir |
 | 9 | Arduino Modulino Movement | 1 | Qwiic (Wire1) | D | Deprem ivmeölçeri; Qwiic kablosu kutudan çıkar |
 | 10 | 5 V aktif buzzer | 1 | D6 üzerinden | E | Kendi osilatörü olan aktif tip |
 | 11 | S8050 NPN transistör (2N2222 / BC337 de olur) | 1 | Buzzer sürücüsü | E | |
