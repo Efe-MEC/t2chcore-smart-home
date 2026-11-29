@@ -54,6 +54,30 @@ BUZZER = _device("ALARM_BUZZER_ROOM", "hallway", "alarm-buzzer")
 SENSORS = (GAS, LIGHT, WATER, QUAKE)
 ALARM_TYPES = ("gas", "quake", "water")
 
+# Safety interlock: while one of these alarms is active, the devices below get
+# an OFF command when the alarm starts and again with every heartbeat, so a
+# boiler or heater switched back on during the alarm is turned off again.
+SHUTOFF_ALARMS = ("gas", "quake")
+
+
+def _shutoff_devices() -> tuple[Device, ...]:
+    """Parse SAFETY_SHUTOFF_DEVICES="room/id,room/id" (empty string disables)."""
+    raw = os.getenv("SAFETY_SHUTOFF_DEVICES", "kitchen/kombi,kitchen/kitchen-plug")
+    devices = []
+    for item in raw.split(","):
+        item = item.strip()
+        if not item:
+            continue
+        room, _, device_id = item.partition("/")
+        if not room or not device_id:
+            logger.warning("Ignoring bad SAFETY_SHUTOFF_DEVICES entry: %s", item)
+            continue
+        devices.append(Device(room, device_id))
+    return tuple(devices)
+
+
+SHUTOFF_DEVICES = _shutoff_devices()
+
 Publish = Callable[[str, str, bool], None]
 Call = Callable[..., object]
 
@@ -61,7 +85,13 @@ Call = Callable[..., object]
 class SensorGateway:
     """Keeps the latest sensor state and publishes it in the MQTT format."""
 
-    def __init__(self, publish: Publish, call: Call, clock=time.monotonic):
+    def __init__(
+        self,
+        publish: Publish,
+        call: Call,
+        clock=time.monotonic,
+        shutoff_devices: tuple[Device, ...] | None = None,
+    ):
         self._publish = publish
         self._call = call
         self._clock = clock
@@ -70,6 +100,7 @@ class SensorGateway:
         self._online: dict[Device, bool] = {}
         self._active_alarms: set[str] = set()
         self._last_heartbeat = clock()
+        self._shutoff_devices = SHUTOFF_DEVICES if shutoff_devices is None else shutoff_devices
 
     # ------------------------------------------------------------ helpers
     def _publish_json(self, device: Device, payload: dict) -> None:
@@ -171,6 +202,8 @@ class SensorGateway:
             alarms = sorted(self._active_alarms)
 
         logger.warning("Alarm %s: %s", "started" if active else "cleared", alarm_type)
+        if active and alarm_type in SHUTOFF_ALARMS:
+            self._shut_off(alarm_type)
         self.publish_buzzer(alarms)
 
     def publish_buzzer(self, alarms: list[str] | None = None) -> None:
@@ -237,6 +270,13 @@ class SensorGateway:
         self._publish(f"{BUZZER.base}/availability", "online", True)
         self.publish_buzzer()
 
+    def _shut_off(self, reason: str) -> None:
+        # Not retained: a retained OFF would switch the device off again on
+        # every reconnect long after the alarm is over.
+        for device in self._shutoff_devices:
+            self._publish(f"{device.base}/set", json.dumps({"state": "OFF"}), False)
+            logger.warning("Safety shutoff (%s): %s", reason, device.base)
+
     def check_stale(self) -> None:
         now = self._clock()
         with self._lock:
@@ -245,4 +285,10 @@ class SensorGateway:
                     self._set_online(device, False)
         if now - self._last_heartbeat >= HEARTBEAT_SECONDS:
             self._last_heartbeat = now
+            with self._lock:
+                shutoff_alarm = next(
+                    (a for a in SHUTOFF_ALARMS if a in self._active_alarms), None
+                )
+            if shutoff_alarm:
+                self._shut_off(shutoff_alarm)
             self.on_mqtt_connected()

@@ -18,6 +18,8 @@ A local, Turkish-language smart-home dashboard for the Arduino UNO Q. The projec
   - The devices are `gas-sensor`, `light-sensor`, `water-tank`, `quake-sensor` and `alarm-buzzer`. Their rooms can be overridden with `*_ROOM` env vars.
   - On `alarm-buzzer/set`, `OFF` mutes the alarms and `ON` plays a 1 s test beep.
   - `gas-sensor/set` takes `{"alarm_raw", "clear_raw"}`.
+- **Safety interlock:** in `sensor_gateway.py`, a gas or earthquake alarm sends a non-retained `{"state":"OFF"}` to every device in `SAFETY_SHUTOFF_DEVICES`. The default is `kitchen/kombi,kitchen/kitchen-plug`; set it to an empty string to disable the interlock. The command is sent when the alarm starts and again every 30 s heartbeat while it lasts. Water alarms do not trigger it.
+- **Boot:** this app is the App Lab default (`arduino-app-cli properties set default …`), so the sketch and gateway start after a power cut.
 - **Gateway networking:** App Lab mounts this folder at `/app`, so the gateway reads `/app/.env` for the MQTT credentials. It reaches the host's Mosquitto via the `msgpack-rpc-router` host-gateway alias. Set `GATEWAY_MQTT_HOST`/`GATEWAY_MQTT_PORT` to change this. `MQTT_HOST` in `.env` is the Docker service name and is not usable from App Lab.
 - **Compile the sketch** without touching `.cache/`:
   ```bash

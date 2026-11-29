@@ -67,3 +67,26 @@ t4[0] = HEARTBEAT_SECONDS + 1; g4.on_gas_update(800, False, False); n = len(pub4
 assert ("home/kitchen/gas-sensor/availability", "online") in pub4[n:], pub4[n:]
 assert any(t_ == "home/hallway/alarm-buzzer/state" for t_, _ in pub4[n:])
 print("heartbeat checks passed")
+
+# safety shutoff: gas/quake alarms switch the configured devices off, water does not
+from sensor_gateway import Device
+pub5, t5 = [], [0.0]
+plug, kombi = Device("kitchen", "kitchen-plug"), Device("kitchen", "kombi")
+g5 = SensorGateway(lambda tp, p, r: pub5.append((tp, p, r)), lambda *a: True,
+                   clock=lambda: t5[0], shutoff_devices=(kombi, plug))
+def offs(): return [(tp, r) for tp, p, r in pub5 if tp.endswith("/set") and json.loads(p) == {"state": "OFF"}]
+
+g5.on_water_update("high", True)
+assert offs() == [], "water alarm must not switch devices off"
+g5.on_gas_update(2500, True, False)
+assert offs() == [("home/kitchen/kombi/set", False), ("home/kitchen/kitchen-plug/set", False)], offs()
+n = len(offs()); g5.on_gas_update(2500, True, False)
+assert len(offs()) == n, "ongoing alarm does not resend on every report"
+t5[0] = HEARTBEAT_SECONDS + 1; g5.on_gas_update(2500, True, False); g5.check_stale()
+assert len(offs()) == n + 2, "heartbeat resends OFF while the alarm is active"
+g5.on_gas_update(800, False, False); n = len(offs())
+t5[0] = 2 * HEARTBEAT_SECONDS + 2; g5.on_gas_update(800, False, False); g5.check_stale()
+assert len(offs()) == n, "no OFF after the alarm clears"
+g5.on_quake_update(0.3, True, True)
+assert len(offs()) == n + 2, "quake alarm also switches devices off"
+print("safety shutoff checks passed")
