@@ -1,8 +1,11 @@
 
-name: t2chcore-smart-home
+# Must differ from the App Lab project name (the folder name), or starting the
+# App Lab app removes these containers as orphans.
+name: t2chcore-smart-home-stack
 
 services:
   smart-home-app:
+    image: t2chcore-smart-home-smart-home-app:latest
     build:
       context: .
       dockerfile: docker/app/Dockerfile
@@ -14,6 +17,9 @@ services:
       MQTT_HOST: mosquitto
       MQTT_PORT: "1883"
       AI_BASE_URL: http://llama-server:8081
+    volumes:
+      # Keep the device database on the host so it survives container rebuilds.
+      - ./data/api:/app/data
     ports:
       - "8082:8080"
     depends_on:
@@ -48,6 +54,7 @@ services:
       - smart-home-net
 
   llama-server:
+    image: t2chcore-smart-home-llama-server:latest
     build:
       context: .
       dockerfile: docker/llama/Dockerfile
