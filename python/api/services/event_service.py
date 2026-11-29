@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 
 from api.core.database import insert_event
 from api.services import device_service
-from api.services.sensor_status import ALARM_END_MESSAGES, alarm_for
+from api.services.sensor_status import ALARM_END_MESSAGES, BUZZER_ID, alarm_for
 
 
 logger = logging.getLogger(__name__)
@@ -51,3 +51,19 @@ def on_state_change(device_id: str, old_state: str | None, new_state: str) -> No
 
     if old_state is not None and alarm_for(device_id, old_state):
         record_event("alarm_end", ALARM_END_MESSAGES.get(device_id, "Alarm sona erdi"), "info", device_id)
+
+
+# One-off device events published on home/<room>/<id>/event. Only known
+# kinds are accepted, and the message text is ours, not the sender's.
+DEVICE_EVENTS = {
+    (BUZZER_ID, "mute"): ("mute", "Alarm susturuldu (kart butonu)", "info"),
+}
+
+
+def on_device_event(device_id: str, payload: dict) -> None:
+    known = DEVICE_EVENTS.get((device_id, str(payload.get("kind", ""))))
+    if known is None:
+        logger.warning("Ignoring unknown device event from %s: %s", device_id, payload)
+        return
+    kind, message, level = known
+    record_event(kind, message, level, device_id)

@@ -13,7 +13,7 @@ A local, Turkish-language smart-home dashboard for the Arduino UNO Q. The projec
 
 - **Pins:** MQ-4 gas on A0 (through a 10k/20k divider), LDR on A1, float switches on D2/D3, buzzer transistor on D6, mute button on D7, Modulino Movement on Qwiic (`Wire1`). The schematics are in `docs/semalar/*.png` and `docs/devre-semalari.html`, which has the same drawings as inline SVG.
 - **Alarm logic lives in the sketch.** The sketch decides gas, earthquake (STA/LTA) and water alarms and drives the buzzer itself, so alarms work while Linux, Docker or MQTT are down. Python only forwards reports.
-- **Bridge names must match on both sides.** The sketch notifies `gas_update`, `light_update`, `water_update`, `quake_update` and `alarm_event`, and provides `mute_alarm`, `buzzer_test` and `set_gas_thresholds`. They are listed at the top of `sketch.ino`.
+- **Bridge names must match on both sides.** The sketch notifies `gas_update`, `light_update`, `water_update`, `quake_update`, `alarm_event` and `alarm_muted` (physical button only), and provides `mute_alarm`, `buzzer_test` and `set_gas_thresholds`. They are listed at the top of `sketch.ino`.
 - **MQTT mapping** is in `python/sensor_gateway.py`. That file has no Arduino imports, so it can be tested on the host.
   - The devices are `gas-sensor`, `light-sensor`, `water-tank`, `quake-sensor` and `alarm-buzzer`. Their rooms can be overridden with `*_ROOM` env vars.
   - On `alarm-buzzer/set`, `OFF` mutes the alarms and `ON` plays a 1 s test beep.
@@ -74,7 +74,7 @@ Arduino sketches for the light (`isik_dugumu`), boiler (`kombi_dugumu`) and smar
 
 **Device state flow**:
 - `device_service` holds an in-memory `devices` dict guarded by a `threading.RLock`. The SQLite table in `core/database.py` mirrors it as write-through.
-- `mqtt_service` runs paho's network thread and subscribes to `home/<room>/<device_id>/state` and `.../availability`.
+- `mqtt_service` runs paho's network thread and subscribes to `home/<room>/<device_id>/state`, `.../availability` and `.../event`. `event` carries one-off, non-retained events; only kinds whitelisted in `event_service.DEVICE_EVENTS` are logged (today: the board's physical mute button).
 - Incoming messages update and persist the device. Topic room/id are authoritative, while registered `name`/`type` are preserved. Unknown devices are auto-created with type `unknown`.
 - `schedule_device_broadcast()` then hands the push to the FastAPI event loop (`device_service.main_loop`, set in the lifespan) via `run_coroutine_threadsafe`. Keep this thread boundary in mind: MQTT callbacks must never `await`.
 - WebSocket `/ws` sends `{"type": "devices", "devices": [...]}` on connect and on every update.

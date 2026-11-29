@@ -85,6 +85,7 @@ Bridge.provide("light_update", gateway.on_light_update)
 Bridge.provide("water_update", gateway.on_water_update)
 Bridge.provide("quake_update", gateway.on_quake_update)
 Bridge.provide("alarm_event", gateway.on_alarm_event)
+Bridge.provide("alarm_muted", gateway.on_alarm_muted)
 
 client.connect_async(MQTT_HOST, MQTT_PORT, keepalive=30)
 client.loop_start()

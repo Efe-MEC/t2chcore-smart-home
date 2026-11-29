@@ -15,7 +15,7 @@ from api.services.device_service import (
     get_device,
     schedule_device_broadcast,
 )
-from api.services.event_service import on_state_change
+from api.services.event_service import on_device_event, on_state_change
 
 
 logger = logging.getLogger(__name__)
@@ -39,6 +39,7 @@ def on_connect(
 
     client.subscribe("home/+/+/state")
     client.subscribe("home/+/+/availability")
+    client.subscribe("home/+/+/event")
 
 
 def on_message(client, userdata, msg) -> None:
@@ -52,6 +53,12 @@ def on_message(client, userdata, msg) -> None:
             return
 
         _, room, device_id, message_type = parts
+
+        if message_type == "event":
+            event = json.loads(payload)
+            if isinstance(event, dict):
+                on_device_event(device_id, event)
+            return
 
         if message_type not in {"state", "availability"}:
             return

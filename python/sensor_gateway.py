@@ -7,6 +7,8 @@ MQTT contract (same as every other device in the system):
     home/<room>/<device_id>/state          JSON, retained, has a "state" key
     home/<room>/<device_id>/availability   "online" | "offline", retained
     home/<room>/<device_id>/set            commands to the device
+    home/<room>/<device_id>/event          one-off events, not retained
+                                           (alarm-buzzer: {"kind":"mute","source":"button"})
 """
 
 import json
@@ -209,6 +211,15 @@ class SensorGateway:
         if active and alarm_type in SHUTOFF_ALARMS:
             self._shut_off(alarm_type)
         self.publish_buzzer(alarms)
+
+    def on_alarm_muted(self, source) -> None:
+        """The physical mute button was pressed on the board."""
+        logger.info("Alarm muted on the board (%s)", source)
+        self._publish(
+            f"{BUZZER.base}/event",
+            json.dumps({"kind": "mute", "source": str(source)}),
+            False,
+        )
 
     def publish_buzzer(self, alarms: list[str] | None = None) -> None:
         if alarms is None:

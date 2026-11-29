@@ -90,3 +90,10 @@ assert len(offs()) == n, "no OFF after the alarm clears"
 g5.on_quake_update(0.3, True, True)
 assert len(offs()) == n + 2, "quake alarm also switches devices off"
 print("safety shutoff checks passed")
+
+# physical mute button: one non-retained event on the buzzer's event topic
+pub6 = []
+g6 = SensorGateway(lambda tp, p, r: pub6.append((tp, p, r)), lambda *a: True)
+g6.on_alarm_muted("button")
+assert pub6 == [("home/hallway/alarm-buzzer/event", '{"kind": "mute", "source": "button"}', False)], pub6
+print("mute event checks passed")

@@ -18,6 +18,8 @@
 //   water_update(level:String "low"|"normal"|"high", alarm:bool)
 //   quake_update(peak_g:float, alarm:bool, sensor_ok:bool)
 //   alarm_event(type:String "gas"|"quake"|"water", active:bool)
+//   alarm_muted(source:String "button")   only for the physical button;
+//                                         mutes from Python are logged there
 //
 // Bridge methods Python can call:
 //   mute_alarm() -> bool
@@ -188,7 +190,10 @@ void updateMuteButton(unsigned long now) {
   if (level != muteLastLevel && now - muteLastChange > 50) {
     muteLastChange = now;
     muteLastLevel = level;
-    if (level == LOW) muteActiveAlarms(now);
+    if (level == LOW && activeAlarms != 0) {
+      muteActiveAlarms(now);
+      Bridge.notify("alarm_muted", String("button"));
+    }
   }
 }
 
