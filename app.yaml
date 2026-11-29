@@ -1,4 +1,7 @@
 name: T2chCore-Smart-Home
-description: "UNO Q sensor and alarm board; forwards readings to the smart-home MQTT broker"
+description: "UNO Q sensor, alarm and voice hub; forwards readings and Edge Impulse keywords to the smart-home MQTT broker"
+# Voice commands: plug in a USB microphone, then add "- arduino:keyword_spotting"
+# here. App Lab refuses to start an app that declares this Brick when no
+# microphone is connected, which would also stop the sensor gateway.
 bricks: []
 icon: 🏠

@@ -55,3 +55,10 @@ SAFETY_SHUTOFF_DEVICES = os.getenv(
     "SAFETY_SHUTOFF_DEVICES",
     "kitchen/kombi,kitchen/kitchen-plug",
 )
+
+# Voice hub (python/main.py, keyword_spotting Brick): Edge Impulse keyword
+# label -> scene in api/services/scene_service.py ("label=scene,label=scene").
+VOICE_SCENES = os.getenv(
+    "VOICE_SCENES",
+    "hey_arduino=uyanma,uyanma_modu=uyanma,iyi_geceler=iyi_geceler",
+)

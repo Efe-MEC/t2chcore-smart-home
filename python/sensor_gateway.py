@@ -52,6 +52,8 @@ LIGHT = _device("LIGHT_SENSOR_ROOM", "living-room", "light-sensor")
 WATER = _device("WATER_TANK_ROOM", "bathroom", "water-tank")
 QUAKE = _device("QUAKE_SENSOR_ROOM", "hallway", "quake-sensor")
 BUZZER = _device("ALARM_BUZZER_ROOM", "hallway", "alarm-buzzer")
+# Keyword spotting (Edge Impulse model, USB microphone on the UNO Q).
+VOICE = _device("VOICE_HUB_ROOM", "hallway", "voice-hub")
 
 SENSORS = (GAS, LIGHT, WATER, QUAKE)
 ALARM_TYPES = ("gas", "quake", "water")
@@ -107,6 +109,8 @@ class SensorGateway:
         self._active_alarms: set[str] = set()
         self._last_heartbeat = clock()
         self._shutoff_devices = SHUTOFF_DEVICES if shutoff_devices is None else shutoff_devices
+        # None until main.py reports whether keyword spotting could start.
+        self._voice_state: dict | None = None
 
     # ------------------------------------------------------------ helpers
     def _publish_json(self, device: Device, payload: dict) -> None:
@@ -221,6 +225,28 @@ class SensorGateway:
             False,
         )
 
+    # ------------------------------------------------------------ voice hub
+    def set_voice_status(self, state: str, keywords: list[str]) -> None:
+        """LISTENING when keyword spotting runs, NO_MIC when it could not start,
+        DISABLED when the keyword_spotting Brick is not in app.yaml."""
+        self._voice_state = {"state": state, "keywords": list(keywords)}
+        self._publish_voice()
+
+    def _publish_voice(self) -> None:
+        if self._voice_state is None:
+            return
+        self._publish(f"{VOICE.base}/availability", "online", True)
+        self._publish_json(VOICE, self._voice_state)
+
+    def on_keyword(self, keyword: str) -> None:
+        """A keyword was heard; the API maps it to a scene (VOICE_SCENES)."""
+        logger.info("Keyword detected: %s", keyword)
+        self._publish(
+            f"{VOICE.base}/event",
+            json.dumps({"kind": "keyword", "keyword": str(keyword)}),
+            False,
+        )
+
     def publish_buzzer(self, alarms: list[str] | None = None) -> None:
         if alarms is None:
             with self._lock:
@@ -284,6 +310,7 @@ class SensorGateway:
                 self._set_online(device, online)
         self._publish(f"{BUZZER.base}/availability", "online", True)
         self.publish_buzzer()
+        self._publish_voice()
 
     def _shut_off(self, reason: str) -> None:
         # Not retained: a retained OFF would switch the device off again on

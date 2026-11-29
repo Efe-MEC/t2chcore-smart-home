@@ -132,6 +132,7 @@
                                     <option value="light">Aydınlatma</option>
                                     <option value="switch">Anahtar / priz</option>
                                     <option value="sensor">Sensör</option>
+                                    <option value="presence">Varlık sensörü (mmWave)</option>
                                     <option value="thermostat">Termostat</option>
                                     <option value="unknown">Diğer</option>
                                 </select>
@@ -144,6 +145,19 @@
                         </div>
                     </form>
                 </details>
+            </section>
+
+            <section class="section" aria-labelledby="routines-title">
+                <div class="section-head">
+                    <div>
+                        <h2 id="routines-title">Öğrenilen rutinler</h2>
+                        <p class="section-sub" id="routine-summary">Varlık sensörlerinden öğrenilen günlük alışkanlıklar</p>
+                    </div>
+                </div>
+
+                <div class="automation-list" id="routine-list">
+                    <div class="empty">Rutinler yükleniyor…</div>
+                </div>
             </section>
 
             <section class="section" aria-labelledby="automations-title">
@@ -171,6 +185,7 @@
                                 <select id="automation-kind" name="kind">
                                     <option value="schedule">Her gün belirli saatte</option>
                                     <option value="dusk">Hava kararınca aç</option>
+                                    <option value="presence">Odada biri varken (mmWave)</option>
                                 </select>
                             </label>
 
@@ -196,6 +211,18 @@
                                 <span>Işık eşiği (%)</span>
                                 <input id="automation-threshold" name="threshold" type="number" min="1" max="90" value="20">
                                 <small>Işık sensörü bu değerin altına yaklaşık 1 dakika düşünce cihaz açılır. Hava aydınlanınca kural yeniden kurulur.</small>
+                            </label>
+
+                            <label class="field" data-for="presence" hidden>
+                                <span>Boşalınca kapanma (dk)</span>
+                                <input id="automation-off-after" name="off_after_min" type="number" min="1" max="120" value="5">
+                                <small>Cihazın odasındaki varlık sensörü kimseyi görmeyince bu süre sonra kapatır. Hareketsiz oturan ya da uyuyan kişi de algılanır.</small>
+                            </label>
+
+                            <label class="field" data-for="presence" hidden>
+                                <span>Yalnızca karanlıkta (%)</span>
+                                <input id="automation-dark" name="dark_threshold" type="number" min="0" max="90" value="0">
+                                <small>0 ise her girişte açar. Örn. 30: ışık seviyesi %30'un altındayken açar.</small>
                             </label>
                         </div>
 
@@ -242,6 +269,8 @@
                     <button type="button" class="suggestion">Salon lambasını aç</button>
                     <button type="button" class="suggestion">Alarm var mı?</button>
                     <button type="button" class="suggestion">Gaz durumu ne?</button>
+                    <button type="button" class="suggestion">Evde kimse var mı?</button>
+                    <button type="button" class="suggestion">Uyanma modu</button>
                 </div>
 
                 <form class="chat-form" id="ai-chat-form">

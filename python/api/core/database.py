@@ -3,6 +3,7 @@ import json
 import sqlite3
 from collections.abc import Iterator
 from contextlib import contextmanager
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from api.core.config import DB_PATH
@@ -73,6 +74,22 @@ def init_db() -> None:
                 last_run TEXT
             )
             """
+        )
+
+        # One row per EMPTY -> OCCUPIED change of a presence sensor; the
+        # routine learner reads these.
+        connection.execute(
+            """
+            CREATE TABLE IF NOT EXISTS presence_log (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                ts TEXT NOT NULL,
+                room TEXT NOT NULL,
+                device_id TEXT NOT NULL
+            )
+            """
+        )
+        connection.execute(
+            "CREATE INDEX IF NOT EXISTS presence_log_ts ON presence_log (ts)"
         )
 
         count = connection.execute(
@@ -274,3 +291,29 @@ def delete_automation(automation_id: int) -> bool:
             (automation_id,),
         )
         return cursor.rowcount > 0
+
+
+# ---------------------------------------------------------------- presence log
+
+PRESENCE_RETENTION_DAYS = 60
+
+
+def insert_presence_entry(ts: str, room: str, device_id: str) -> None:
+    """Store a room entry (ts: UTC ISO 8601) and drop rows older than the retention."""
+    cutoff = (datetime.now(timezone.utc) - timedelta(days=PRESENCE_RETENTION_DAYS)).isoformat(timespec="seconds")
+    with get_db() as connection:
+        connection.execute(
+            "INSERT INTO presence_log (ts, room, device_id) VALUES (?, ?, ?)",
+            (ts, room, device_id),
+        )
+        connection.execute("DELETE FROM presence_log WHERE ts < ?", (cutoff,))
+
+
+def list_presence_entries(since: str) -> list[dict]:
+    """Room entries at or after `since` (UTC ISO 8601), oldest first."""
+    with get_db() as connection:
+        rows = connection.execute(
+            "SELECT ts, room, device_id FROM presence_log WHERE ts >= ? ORDER BY ts",
+            (since,),
+        ).fetchall()
+    return [dict(row) for row in rows]

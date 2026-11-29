@@ -1,6 +1,6 @@
 # Malzeme listesi
 
-Devre şemaları: `docs/semalar/A–H*.png` ve `docs/devre-semalari.html`. Harf sütunu ilgili şemayı gösterir.
+Devre şemaları: `docs/semalar/A–I*.png` ve `docs/devre-semalari.html`. Harf sütunu ilgili şemayı gösterir.
 
 ## 1. UNO Q sensör kartı
 
@@ -20,24 +20,29 @@ Devre şemaları: `docs/semalar/A–H*.png` ve `docs/devre-semalari.html`. Harf 
 | 12 | 1 kΩ direnç (R5) | 1 | Transistör bazı | E | |
 | 13 | Push buton | 1 | D7 | E | Alarm susturma |
 | 14 | 1N4148 diyot | 1 | Buzzer uçları | E | Yalnızca manyetik tip buzzer alınırsa |
+| 15 | USB mikrofon (veya mikrofonlu USB webcam) | 1 | USB | — | Sesli komut: Edge Impulse anahtar kelime modeli kartta çalışır |
+| 16 | Güç geçişli (PD) USB-C hub, USB-A çıkışlı | 1 | UNO Q USB-C | — | Kartı beslerken mikrofonu takmak için |
 
 Toplam direnç: 2 × 10 kΩ, 1 × 20 kΩ, 1 × 1 kΩ.
 
 ## 2. ESP32 düğümleri
 
-| # | Malzeme | Işık (F) | Kombi (G) | Priz (H) | Toplam |
-|---|---|---|---|---|---|
-| 1 | ESP32 DevKitC | 1 | 1 | 1 | 3 |
-| 2 | HLK-PM01 (220 V AC → 5 V DC) | 1 | 1 | 1 | 3 |
-| 3 | 5 V röle modülü, 1 kanal, 10 A, 3.3 V ile tetiklenebilen | 1 | 1 | 1 | 3 |
-| 4 | Sigorta ve yuvası | 1 A | 1 A | 16 A | 3 |
-| 5 | Push buton (GPIO27) | 1 (duvar butonu) | — | 1 (isteğe bağlı) | 2 |
-| 6 | 25 A modüler kontaktör, 230 V bobinli (KM1) | — | — | 1 | 1 |
-| 7 | Yalıtımlı proje kutusu | 1 | 1 | 1 | 3 |
-| 8 | Vidalı klemens | birkaç | birkaç | birkaç | — |
+| # | Malzeme | Işık (F) | Kombi (G) | Priz (H) | Varlık (I) | Toplam |
+|---|---|---|---|---|---|---|
+| 1 | ESP32 DevKitC | 1 | 1 | 1 | 1 | 4 |
+| 2 | HLK-PM01 (220 V AC → 5 V DC) | 1 | 1 | 1 | — | 3 |
+| 3 | 5 V röle modülü, 1 kanal, 10 A, 3.3 V ile tetiklenebilen | 1 | 1 | 1 | — | 3 |
+| 4 | Sigorta ve yuvası | 1 A | 1 A | 16 A | — | 3 |
+| 5 | Push buton (GPIO27) | 1 (duvar butonu) | — | 1 (isteğe bağlı) | — | 2 |
+| 6 | 25 A modüler kontaktör, 230 V bobinli (KM1) | — | — | 1 | — | 1 |
+| 7 | HLK-LD2410 24 GHz mmWave varlık radarı | — | — | — | 1 | 1 |
+| 8 | 5 V USB adaptör ve kablo | — | — | — | 1 | 1 |
+| 9 | Yalıtımlı proje kutusu | 1 | 1 | 1 | 1 | 4 |
+| 10 | Vidalı klemens | birkaç | birkaç | birkaç | — | — |
 
 - **Kombi:** röle, kombinin oda termostatı klemensine kuru kontak olarak bağlanır. Sıcaklık sensörü veya başka parça gerekmez.
 - **Priz:** küçük yükler (lamba, şarj aleti) için kontaktöre gerek yoktur, F şemasındaki röle yeterlidir. 2 kW üstü sürekli yükte (ısıtıcı, termosifon) kontaktör şarttır. Yük hattı en az 2,5 mm² kabloyla çekilir.
+- **Varlık düğümü:** 220 V'a dokunmaz, USB'den beslenir. Her odaya bir tane konursa rutinler oda oda öğrenilir. LD2410'un pin aralığı 1.27 mm'dir; hazır kablolu ya da adaptör kartlı (LD2410C) sürümü almak lehimi kolaylaştırır.
 - **Röle modülü:** IN girişinin 3.3 V ile tetiklenebildiğini almadan önce kontrol et. Optokuplörlü modüllerin çoğu uygundur.
 
 ## 3. Genel sarf malzemesi

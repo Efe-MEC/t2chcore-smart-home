@@ -8,6 +8,7 @@ import {
     loadAutomations,
     setAutomationDevices,
 } from "./automations.js";
+import { initializeRoutines, loadRoutines, setRoutineDevices } from "./routines.js";
 import {
     setPill,
     showNotice,
@@ -34,6 +35,7 @@ async function loadDashboard({ announce = false } = {}) {
         updateConnectionStatus(health);
         renderDevices(devices);
         setAutomationDevices(devices);
+        setRoutineDevices(devices);
         if (announce) showNotice("Veriler yenilendi.");
     } catch (error) {
         updateConnectionStatus(null);
@@ -88,6 +90,7 @@ function initializeRealtimeUpdates() {
         onDevices(devices) {
             renderDevices(devices);
             setAutomationDevices(devices);
+            setRoutineDevices(devices);
         },
         onEvent(event) {
             addEvent(event);
@@ -107,10 +110,11 @@ async function initializeApplication() {
     initializeControls();
     initializeDeviceForm();
     initializeAutomationForm();
+    initializeRoutines();
     initializeRealtimeUpdates();
 
     await loadDashboard();
-    await Promise.all([loadAutomations(), loadHistory()]);
+    await Promise.all([loadAutomations(), loadHistory(), loadRoutines()]);
     setInterval(pollHealth, HEALTH_POLL_MS);
 
     await initializeAssistant();

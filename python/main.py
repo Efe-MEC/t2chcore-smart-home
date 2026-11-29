@@ -1,7 +1,11 @@
-"""App Lab entry point: UNO Q sensor gateway (Router Bridge -> MQTT).
+"""App Lab entry point: UNO Q sensor gateway (Router Bridge -> MQTT) and voice hub.
 
 App Lab runs this file and flashes sketch/ to the MCU. It does not start the
 web API; the API, Mosquitto and the model server run from docker-compose.yml.
+
+Voice hub: the keyword_spotting Brick runs an Edge Impulse model on the board,
+offline, on a USB microphone. Detected keywords go to MQTT; the API maps them
+to scenes (VOICE_SCENES). Without a microphone the gateway runs as before.
 
 The App Lab container reaches the host through the `msgpack-rpc-router`
 alias (host-gateway), and Mosquitto publishes port 1883 on the host.
@@ -9,6 +13,7 @@ alias (host-gateway), and Mosquitto publishes port 1883 on the host.
 
 import logging
 import os
+import socket
 import time
 
 import paho.mqtt.client as mqtt
@@ -31,6 +36,15 @@ MQTT_HOST = os.getenv("GATEWAY_MQTT_HOST", "msgpack-rpc-router")
 MQTT_PORT = int(os.getenv("GATEWAY_MQTT_PORT", "1883"))
 MQTT_USERNAME = os.getenv("MQTT_USERNAME")
 MQTT_PASSWORD = os.getenv("MQTT_PASSWORD")
+
+# Edge Impulse labels to listen for. The default model only knows
+# "hey_arduino"; a custom Turkish model adds e.g. "uyanma_modu,iyi_geceler".
+VOICE_KEYWORDS = [
+    keyword.strip().lower()
+    for keyword in os.getenv("VOICE_KEYWORDS", "hey_arduino").split(",")
+    if keyword.strip()
+]
+VOICE_CONFIDENCE = float(os.getenv("VOICE_CONFIDENCE", "0.8"))
 
 
 client = mqtt.Client(
@@ -87,8 +101,50 @@ Bridge.provide("quake_update", gateway.on_quake_update)
 Bridge.provide("alarm_event", gateway.on_alarm_event)
 Bridge.provide("alarm_muted", gateway.on_alarm_muted)
 
+
+
+def _keyword_handler(keyword: str):
+    # on_detect wants a plain function with no arguments.
+    def handler() -> None:
+        gateway.on_keyword(keyword)
+    return handler
+
+
+# Host name of the Edge Impulse runner container that the keyword_spotting
+# Brick adds when it is declared in app.yaml.
+VOICE_RUNNER_HOST = "ei-keyword-spot-runner"
+
+
+def start_voice_hub():
+    """Start keyword spotting; return None (and keep the gateway running) on failure."""
+    try:
+        socket.getaddrinfo(VOICE_RUNNER_HOST, None)
+    except OSError:
+        logger.info("Voice hub off: keyword_spotting Brick is not declared in app.yaml")
+        gateway.set_voice_status("DISABLED", VOICE_KEYWORDS)
+        return None
+
+    try:
+        from arduino.app_bricks.keyword_spotting import KeywordSpotting
+
+        spotting = KeywordSpotting(confidence=VOICE_CONFIDENCE, debounce_sec=3.0)
+    except Exception as exc:
+        # No usable microphone, or the Edge Impulse runner did not answer.
+        logger.warning("Voice hub disabled: %s", exc)
+        gateway.set_voice_status("NO_MIC", VOICE_KEYWORDS)
+        return None
+
+    for keyword in VOICE_KEYWORDS:
+        spotting.on_detect(keyword, _keyword_handler(keyword))
+    logger.info("Voice hub listening for: %s", ", ".join(VOICE_KEYWORDS))
+    gateway.set_voice_status("LISTENING", VOICE_KEYWORDS)
+    return spotting
+
+
 client.connect_async(MQTT_HOST, MQTT_PORT, keepalive=30)
 client.loop_start()
+
+voice_hub = start_voice_hub()
 
 
 def loop() -> None:

@@ -96,6 +96,7 @@ async function removeAutomation(automation, button) {
         await deleteAutomation(automation.id);
         automations = automations.filter((item) => item.id !== automation.id);
         render();
+        window.dispatchEvent(new CustomEvent("automations:changed"));
         showNotice("Otomasyon silindi.");
     } catch (error) {
         button.disabled = false;
@@ -145,6 +146,13 @@ export function setAutomationDevices(devices) {
     }
 }
 
+/** Show an automation created elsewhere (e.g. from a learned routine). */
+export function addAutomation(automation) {
+    automations = [...automations, automation];
+    render();
+    window.dispatchEvent(new CustomEvent("automations:changed"));
+}
+
 export async function loadAutomations() {
     try {
         automations = await getAutomations();
@@ -171,7 +179,12 @@ export function initializeAutomationForm() {
         const kind = $("automation-kind").value;
         const params = kind === "schedule"
             ? { time: $("automation-time").value, state: $("automation-state").value }
-            : { threshold: Number($("automation-threshold").value) };
+            : kind === "presence"
+                ? {
+                    off_after_min: Number($("automation-off-after").value),
+                    dark_threshold: Number($("automation-dark").value),
+                }
+                : { threshold: Number($("automation-threshold").value) };
 
         try {
             const result = await createAutomation({
@@ -179,8 +192,7 @@ export function initializeAutomationForm() {
                 device_id: $("automation-device").value,
                 params,
             });
-            automations = [...automations, result.automation];
-            render();
+            addAutomation(result.automation);
             showNotice("Otomasyon kaydedildi.");
         } catch (error) {
             showNotice(error.message || "Otomasyon kaydedilemedi.", "error");

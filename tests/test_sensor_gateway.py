@@ -97,3 +97,21 @@ g6 = SensorGateway(lambda tp, p, r: pub6.append((tp, p, r)), lambda *a: True)
 g6.on_alarm_muted("button")
 assert pub6 == [("home/hallway/alarm-buzzer/event", '{"kind": "mute", "source": "button"}', False)], pub6
 print("mute event checks passed")
+
+# Voice hub: nothing is published until main.py reports the status; then the
+# status survives reconnects and keywords go out as non-retained events.
+pub7 = []
+g7 = SensorGateway(publish=lambda t, p, r: pub7.append((t, p, r)), call=lambda *a: None)
+g7.on_mqtt_connected()
+assert not any("voice-hub" in t for t, _, _ in pub7)
+g7.set_voice_status("NO_MIC", ["hey_arduino"])
+assert ("home/hallway/voice-hub/availability", "online", True) in pub7
+assert json.loads([p for t, p, r in pub7 if t == "home/hallway/voice-hub/state"][-1])["state"] == "NO_MIC"
+pub7.clear()
+g7.set_voice_status("LISTENING", ["hey_arduino"])
+g7.on_mqtt_connected()
+states = [json.loads(p)["state"] for t, p, r in pub7 if t == "home/hallway/voice-hub/state"]
+assert states == ["LISTENING", "LISTENING"], states
+g7.on_keyword("hey_arduino")
+assert pub7[-1] == ("home/hallway/voice-hub/event", json.dumps({"kind": "keyword", "keyword": "hey_arduino"}), False)
+print("voice hub checks passed")

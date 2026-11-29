@@ -3,6 +3,7 @@
 import unicodedata
 
 from api.services.device_service import get_device, get_device_snapshot
+from api.services.routine_service import describe_routine, learn_routines
 from api.services.sensor_status import (
     GAS_ID,
     LIGHT_ID,
@@ -12,6 +13,8 @@ from api.services.sensor_status import (
     describe,
     light_percent,
     normalized_state,
+    occupied_rooms,
+    room_name,
 )
 
 
@@ -29,6 +32,35 @@ SENSOR_TOPICS = (
 )
 LIGHT_TERMS = ("isik seviye", "aydinlik", "karanlik", "isik sensor", "isik ne kadar", "isik yuzde")
 SUMMARY_TERMS = ("alarm var", "alarm durumu", "guvenlik", "guvende", "her sey yolunda", "tehlike")
+
+
+PRESENCE_TERMS = ("kimse var", "biri var", "kim var", "hangi odada", "evde kim", "odada kim", "evde biri")
+ROUTINE_TERMS = ("rutin", "aliskanlik", "ne ogrendin", "neler ogrendin")
+
+
+def answer_presence_query(text: str) -> str | None:
+    if not any(term in text for term in PRESENCE_TERMS):
+        return None
+    rooms, any_sensor = occupied_rooms()
+    if not any_sensor:
+        return "Çevrimiçi bir varlık sensörü yok, odalarda kimin olduğunu bilemiyorum."
+    if not rooms:
+        return "Varlık sensörlerine göre şu anda odalarda kimse yok."
+    return "Şu anda biri var: " + ", ".join(room_name(room) for room in rooms) + "."
+
+
+def answer_routine_query(text: str) -> str | None:
+    if not any(term in text for term in ROUTINE_TERMS):
+        return None
+    learned = learn_routines()
+    if not learned["routines"]:
+        return (
+            f"Henüz bir rutin öğrenmedim. Son {learned['lookback_days']} günde "
+            f"{learned['observed_days']} günlük varlık verisi var; bir alışkanlığı rutin saymam için "
+            f"en az {learned['min_days']} farklı günde tekrar etmesi gerekiyor."
+        )
+    items = "; ".join(describe_routine(routine) for routine in learned["routines"])
+    return f"Öğrendiğim rutinler: {items}. Panelin Rutinler bölümünden otomasyona çevirebilirsin."
 
 
 def answer_sensor_query(text: str) -> dict | None:
@@ -59,6 +91,10 @@ def answer_sensor_query(text: str) -> dict | None:
         else:
             feel = "karanlık" if percent < 20 else "loş" if percent < 50 else "aydınlık"
             sentences.append(f"Işık seviyesi %{percent}, ortam {feel}.")
+
+    for extra in (answer_presence_query(text), answer_routine_query(text)):
+        if extra:
+            sentences.append(extra)
 
     if not sentences:
         return None

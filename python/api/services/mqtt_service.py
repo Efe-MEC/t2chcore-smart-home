@@ -22,6 +22,11 @@ logger = logging.getLogger(__name__)
 
 mqtt_client: mqtt.Client | None = None
 
+# Called as listener(device, old_state) after every state message, in the MQTT
+# thread. Registered by the app (presence_service) to avoid an import cycle:
+# automation_service -> command_service -> mqtt_service.
+state_listeners: list = []
+
 
 def on_connect(
     client,
@@ -120,6 +125,12 @@ def on_message(client, userdata, msg) -> None:
 
         if message_type == "state":
             on_state_change(device_id, old_state, device["state"])
+            current = get_device(device_id) or device
+            for listener in state_listeners:
+                try:
+                    listener(current, old_state)
+                except Exception:
+                    logger.exception("State listener failed for %s", device_id)
 
     except (UnicodeDecodeError, ValueError, TypeError, KeyError):
         logger.exception("Failed to process MQTT message: %s", msg.topic)

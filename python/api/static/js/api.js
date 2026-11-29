@@ -109,3 +109,7 @@ export async function deleteAutomation(id) {
         method: "DELETE",
     });
 }
+
+export async function getRoutines() {
+    return request("/routines");
+}

@@ -23,6 +23,7 @@ ALLOWED_DEVICE_TYPES = {
     "light",
     "switch",
     "sensor",
+    "presence",
     "thermostat",
     "unknown",
 }

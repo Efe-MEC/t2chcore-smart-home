@@ -35,6 +35,8 @@ const ICONS = {
     switch: '<rect x="5" y="3" width="14" height="18" rx="3"/><path d="M12 7v5"/>',
     sensor: '<circle cx="12" cy="12" r="3"/><path d="M6.3 6.3a8 8 0 0 0 0 11.4M17.7 6.3a8 8 0 0 1 0 11.4"/>',
     thermostat: '<path d="M10 14V5a2 2 0 1 1 4 0v9a4 4 0 1 1-4 0Z"/>',
+    presence: '<circle cx="12" cy="7" r="3"/><path d="M6 20a6 6 0 0 1 12 0M3 9a10 10 0 0 1 2-4.5M21 9a10 10 0 0 0-2-4.5"/>',
+    voice: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
     unknown: '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 9v4m0 3v.5"/>',
 };
 
@@ -53,6 +55,26 @@ function el(tag, className = "", text = "") {
 
 function roomName(room) {
     return ROOM_NAMES[room] || String(room || "Genel").replaceAll("-", " ");
+}
+
+// Readable labels for sensor states that are words, not numbers.
+const STATE_LABELS = {
+    OCCUPIED: "Biri var",
+    EMPTY: "Boş",
+    LISTENING: "Dinliyor",
+    NO_MIC: "Mikrofon yok",
+    DISABLED: "Kapalı",
+};
+
+function isPresence(device) {
+    const state = stateOf(device);
+    return device.type === "presence" || state === "OCCUPIED" || state === "EMPTY";
+}
+
+function iconFor(device) {
+    if (isPresence(device)) return "presence";
+    if (device.id === "voice-hub") return "voice";
+    return ICONS[device.type] ? device.type : "unknown";
 }
 
 function stateOf(device) {
@@ -176,7 +198,9 @@ let confirmingDeleteId = null;
 let confirmTimer = null;
 
 function controllable(device) {
-    return device.type !== "sensor";
+    if (device.type === "sensor" || device.type === "presence") return false;
+    // Unregistered nodes (type "unknown") are recognised by what they report.
+    return !(stateOf(device) in STATE_LABELS);
 }
 
 function renderDeviceCard(device) {
@@ -188,10 +212,10 @@ function renderDeviceCard(device) {
     const card = el("article", "device-card");
     card.dataset.online = String(online);
     card.dataset.kind = kind;
-    card.dataset.on = String(kind === "control" && isOn && online);
+    card.dataset.on = String(online && ((kind === "control" && isOn) || state === "OCCUPIED"));
 
     const icon = el("div", "device-icon");
-    icon.append(svgIcon(ICONS[device.type] ? device.type : "unknown"));
+    icon.append(svgIcon(iconFor(device)));
 
     const identity = el("div", "device-identity");
     const meta = el("div", "device-meta");
@@ -232,7 +256,8 @@ function renderDeviceCard(device) {
             body.append(wrap);
         } else {
             const known = state && state !== "UNKNOWN";
-            body.append(el("div", `device-value${known ? "" : " is-muted"}`, known ? device.state : "Veri yok"));
+            const label = STATE_LABELS[state] || device.state;
+            body.append(el("div", `device-value${known ? "" : " is-muted"}`, known ? label : "Veri yok"));
         }
     }
 
@@ -325,7 +350,15 @@ function renderRooms(devices) {
         const items = groups.get(room).sort((a, b) => String(a.name).localeCompare(String(b.name), "tr"));
         const section = el("section", "room");
         const head = el("div", "room-head");
-        head.append(el("h3", "", roomName(room)), el("span", "", `${items.length} cihaz`));
+        const title = el("h3", "", roomName(room));
+        const radar = items.filter((device) => device.online && isPresence(device));
+        if (radar.length) {
+            const occupied = radar.some((device) => stateOf(device) === "OCCUPIED");
+            const chip = el("span", "chip room-presence", occupied ? "Biri var" : "Boş");
+            chip.dataset.level = occupied ? "ok" : "off";
+            title.append(chip);
+        }
+        head.append(title, el("span", "", `${items.length} cihaz`));
 
         const grid = el("div", "device-grid");
         grid.append(...items.map(renderDeviceCard));

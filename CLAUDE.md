@@ -7,7 +7,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 A local, Turkish-language smart-home dashboard for the Arduino UNO Q. The project has two runtimes that share this folder:
 
 - **Docker Compose stack** (`docker-compose.yml`): the FastAPI dashboard/API, Mosquitto and llama-server. The API image starts `uvicorn api.app:app` directly and never uses `python/main.py`.
-- **App Lab app** (`app.yaml`, no Bricks): `sketch/sketch.ino` runs on the MCU as the sensor and alarm board, and `python/main.py` is the **sensor gateway**. It receives `Bridge.notify` reports and republishes them to Mosquitto using the normal MQTT contract.
+- **App Lab app** (`app.yaml`): `sketch/sketch.ino` runs on the MCU as the sensor and alarm board, and `python/main.py` is the **sensor gateway** and optional **voice hub**. It receives `Bridge.notify` reports and republishes them to Mosquitto using the normal MQTT contract.
 
 ### UNO Q sensor board (sketch + gateway)
 
@@ -19,6 +19,9 @@ A local, Turkish-language smart-home dashboard for the Arduino UNO Q. The projec
   - On `alarm-buzzer/set`, `OFF` mutes the alarms and `ON` plays a 1 s test beep.
   - `gas-sensor/set` takes `{"alarm_raw", "clear_raw"}`.
 - **Safety interlock:** in `sensor_gateway.py`, a gas or earthquake alarm sends a non-retained `{"state":"OFF"}` to every device in `SAFETY_SHUTOFF_DEVICES`. The default is `kitchen/kombi,kitchen/kitchen-plug`; set it to an empty string to disable the interlock. The command is sent when the alarm starts and again every 30 s heartbeat while it lasts. Water alarms do not trigger it.
+- **Voice hub (optional):** `main.py` starts the `arduino:keyword_spotting` Brick (Edge Impulse model, USB microphone, fully offline) and publishes each keyword as `home/hallway/voice-hub/event` `{"kind":"keyword","keyword":...}`. The API maps keywords to scenes with `VOICE_SCENES`; the gateway listens for `VOICE_KEYWORDS` (default `hey_arduino`, the only label of the stock model).
+  - **`app.yaml` ships with `bricks: []` on purpose.** App Lab refuses to start an app that declares `keyword_spotting` when no microphone is plugged in ("no microphone device found"), which would also stop the sensor gateway. Add the Brick only when a USB mic is connected.
+  - `voice-hub` state is `LISTENING`, `NO_MIC` (Brick declared, but the mic or runner failed) or `DISABLED` (Brick not declared, detected by the `ei-keyword-spot-runner` host not resolving). A custom Turkish model is set with the Brick's `EI_KEYWORD_SPOTTING_MODEL` variable.
 - **Boot:** this app is the App Lab default (`arduino-app-cli properties set default …`), so the sketch and gateway start after a power cut.
 - **Gateway networking:** App Lab mounts this folder at `/app`, so the gateway reads `/app/.env` for the MQTT credentials. It reaches the host's Mosquitto via the `msgpack-rpc-router` host-gateway alias. Set `GATEWAY_MQTT_HOST`/`GATEWAY_MQTT_PORT` to change this. `MQTT_HOST` in `.env` is the Docker service name and is not usable from App Lab.
 - **Compile the sketch** without touching `.cache/`:
@@ -60,13 +63,13 @@ Secrets (`MQTT_USERNAME`, `MQTT_PASSWORD`, etc.) are in `.env`, which both the a
 
 ## ESP32 nodes (`esp32/`)
 
-Arduino sketches for the light (`isik_dugumu`), boiler (`kombi_dugumu`) and smart plug (`akilli_priz`) nodes. All three are plain on/off relays; the boiler node only opens and closes the boiler's room-thermostat contact, with no temperature control. They share `esp32/libraries/T2chNode`, which handles Wi-Fi, MQTT (LWT on `availability`, retained JSON `state`, `set` commands), a 60 s state heartbeat and ArduinoOTA. It also has `T2chRelay` and `T2chButton`.
+Arduino sketches for the light (`isik_dugumu`), boiler (`kombi_dugumu`), smart plug (`akilli_priz`) and mmWave presence (`varlik_dugumu`, HLK-LD2410 OUT pin on GPIO25, publishes `OCCUPIED`/`EMPTY`) nodes. The first three are plain on/off relays; the boiler node only opens and closes the boiler's room-thermostat contact, with no temperature control. They share `esp32/libraries/T2chNode`, which handles Wi-Fi, MQTT (LWT on `availability`, retained JSON `state`, `set` commands), a 60 s state heartbeat and ArduinoOTA. It also has `T2chRelay` and `T2chButton`.
 
 - Credentials go in each sketch's `secrets.h`, copied from `secrets.example.h`. These files are gitignored.
 - `ROOM`, `DEVICE_ID` and the relay active level are constants at the top of each sketch.
 - The board has no ESP32 core installed and no disk space for one, so these sketches cannot be compiled here. Compile with `--library esp32/libraries/T2chNode`; `esp32/README.md` has the full steps.
 - Relay and button logic must keep working without Wi-Fi or MQTT. Do not block in `loop()`.
-- Register each node on the dashboard as `light` or `switch` before it first publishes. The assistant only sends commands to `light`/`switch` devices (`command_intent_service.py`), and devices that publish without being registered are auto-created as `unknown`.
+- Register each node on the dashboard as `light`, `switch` or `presence` before it first publishes. The assistant only sends commands to `light`/`switch` devices (`command_intent_service.py`), and devices that publish without being registered are auto-created as `unknown`.
 
 ## Architecture
 
@@ -88,13 +91,16 @@ Arduino sketches for the light (`isik_dugumu`), boiler (`kombi_dugumu`) and smar
 **Events and automations:**
 - `event_service.on_state_change`, called from `mqtt_service.on_message`, writes alarm start/end rows to the `events` table and pushes `{"type":"event"}` over the WebSocket.
 - `sensor_status.py` is the one place that says which sensor states are alarms.
-- `automation_service` runs every 20 s as a lifespan task. It supports two rule kinds: `schedule` (daily at HH:MM) and `dusk` (light sensor below a threshold).
+- `automation_service` runs every 20 s as a lifespan task. Rule kinds: `schedule` (daily at HH:MM), `dusk` (light sensor below a threshold), `presence` (ON when someone enters the device's room, OFF after the room has been empty for N minutes) and `routine` (made from a learned routine: ON on entry inside the time window, or `lead_min` before it).
+- **Presence and routines:** `mqtt_service.state_listeners` (registered in the lifespan, to avoid an import cycle) calls `presence_service.on_state_change` in the MQTT thread. It logs each EMPTY→OCCUPIED change to `presence_log` and calls `engine.on_presence()` so presence rules react at once. `AutomationEngine` holds a lock because it runs in both the worker and the MQTT thread. A device counts as presence if its type is `presence` or it reports `OCCUPIED`/`EMPTY` (`sensor_status.is_presence_device`). A room with no online presence sensor is never switched off.
+- `routine_service.learn_from_entries` (pure, tested) finds times of day that repeat on ≥4 days and ≥50 % of the observed days in the last 14 days; `GET /api/routines` returns them. Nothing is automated until the user converts a routine on the dashboard.
+- `scene_service` (`uyanma` → all lights ON, `iyi_geceler` → all lights OFF) runs through `send_command`, so the safety rules apply. Triggered by voice keywords and by assistant phrases (`SCENE_PHRASES`).
 - Times are in `APP_TIMEZONE` (default `Europe/Istanbul`, because the board runs on UTC).
 - `database.get_db()` is a context manager that commits and closes; keep using `with get_db() as connection:`.
 
 **AI assistant** (`POST /api/ai/chat` in `routers/ai.py`) tries three handlers in order, and the first non-`None` result wins:
-1. `command_intent_service.handle_natural_language_command`: a rule-based Turkish intent parser. It ASCII-folds text and matches the `TYPE_ALIASES`, `ROOM_ALIASES` and `ON_/OFF_PATTERNS` tables, then publishes over MQTT. To support new phrasings or rooms, edit these tables.
-2. `device_query_service.answer_device_query`: rule-based answers about the safety sensors, the light level, active alarms and device connectivity.
+1. `command_intent_service.handle_natural_language_command`: scene phrases first, then a rule-based Turkish intent parser. It ASCII-folds text and matches the `TYPE_ALIASES`, `ROOM_ALIASES` and `ON_/OFF_PATTERNS` tables, then publishes over MQTT. To support new phrasings or rooms, edit these tables.
+2. `device_query_service.answer_device_query`: rule-based answers about the safety sensors, the light level, active alarms, which rooms are occupied, learned routines and device connectivity.
 3. `ai_service.chat_with_ai`: free chat via llama-server `/v1/chat/completions`, with a Turkish `SYSTEM_PROMPT` and a device snapshot as context.
 
 The LLM never controls devices. Only handler 1 does. Errors are mapped as follows: a `ValueError` becomes 422 and a `RuntimeError` becomes 503.
@@ -103,7 +109,8 @@ The LLM never controls devices. Only handler 1 does. Errors are mapped as follow
 - `index.html` holds all the markup; `css/app.css` holds all styles (light and dark via `prefers-color-scheme`). No external fonts or CDNs, because the panel must work on a LAN without internet.
 - `devices.js` renders everything from the device list. The UNO Q devices (`gas-sensor`, `quake-sensor`, `water-tank`, `alarm-buzzer`) go to the safety section and the alarm banner, and their state strings are interpreted in `safetyStatus()`. The backend reads the same strings in `sensor_status.py`, so change both together. All other devices are grouped by room; `sensor` devices show their value, other types get an ON/OFF switch that is disabled while offline.
 - The WebSocket pushes the full device list every few seconds, so cards are re-rendered often. UI state that must survive a re-render (delete confirmation, focus) is kept in module variables, not in the DOM.
-- `api.js` wraps `fetch`, `websocket.js` handles live updates, and `assistant.js` holds the chat UI plus browser `SpeechRecognition` voice input.
+- `routines.js` shows learned routines and turns one into a `routine` automation. Presence and voice-hub states get Turkish labels from `STATE_LABELS` in `devices.js`.
+- `api.js` wraps `fetch`, `websocket.js` handles live updates, and `assistant.js` holds the chat UI plus browser `SpeechRecognition` voice input (that one uses the browser's cloud service; the offline path is the voice hub).
 - Static files are copied into the image, so frontend changes need `docker compose up -d --build smart-home-app`.
 
 ## Conventions

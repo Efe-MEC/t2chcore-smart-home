@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 
 from api.core.database import insert_event
 from api.services import device_service
-from api.services.sensor_status import ALARM_END_MESSAGES, BUZZER_ID, alarm_for
+from api.services.sensor_status import ALARM_END_MESSAGES, BUZZER_ID, VOICE_ID, alarm_for
 
 
 logger = logging.getLogger(__name__)
@@ -60,7 +60,24 @@ DEVICE_EVENTS = {
 }
 
 
+def on_voice_keyword(keyword: str) -> None:
+    """An Edge Impulse keyword heard by the UNO Q voice hub: run its scene."""
+    # Imported here: scene_service -> command_service -> event_service.
+    from api.services.scene_service import SCENES, run_scene, voice_scene_map
+
+    scene = voice_scene_map().get(keyword.strip().lower())
+    if scene is None:
+        logger.warning("Voice keyword without a scene: %r", keyword)
+        return
+    record_event("voice", f"Sesli komut algılandı: {SCENES[scene][0]}", "info", VOICE_ID)
+    run_scene(scene, "sesli komut")
+
+
 def on_device_event(device_id: str, payload: dict) -> None:
+    if device_id == VOICE_ID and payload.get("kind") == "keyword":
+        on_voice_keyword(str(payload.get("keyword", "")))
+        return
+
     known = DEVICE_EVENTS.get((device_id, str(payload.get("kind", ""))))
     if known is None:
         logger.warning("Ignoring unknown device event from %s: %s", device_id, payload)

@@ -328,6 +328,14 @@ body.editing .delete-button { display: inline-flex; min-height: 30px; padding: 0
 .automation-rule { font-size: .86rem; color: var(--muted); }
 .automation-row .delete-button { display: inline-flex; min-height: 30px; padding: 0 10px; font-size: .82rem; }
 .field[hidden] { display: none; }
+.room-head .room-presence { margin-left: 8px; vertical-align: 2px; }
+.routine-row { flex-wrap: wrap; }
+.routine-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.routine-actions select {
+    min-height: 34px; padding: 0 8px; border: 1px solid var(--line); border-radius: 8px;
+    background: var(--surface); color: inherit; font: inherit; font-size: .86rem; max-width: 100%;
+}
+.routine-done { font-size: .86rem; color: var(--ok); font-weight: 600; }
 
 /* ------------------------------------------------------------ events */
 .event-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }

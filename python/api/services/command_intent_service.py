@@ -4,6 +4,7 @@ import unicodedata
 
 from api.services.command_service import CommandBlocked, send_command
 from api.services.device_service import get_device_snapshot
+from api.services.scene_service import run_scene, scene_answer
 
 
 TYPE_ALIASES = {
@@ -62,6 +63,14 @@ OFF_PATTERNS = (
     r"\bdevreden cikar\b",
 )
 
+# Phrases that start a scene (scene_service.SCENES); same scenes as the
+# Edge Impulse keywords of the voice hub.
+SCENE_PHRASES = {
+    "uyanma": ("uyanma modu", "uyanma modunu", "gunaydin"),
+    "iyi_geceler": ("iyi geceler", "uyku modu", "uyku modunu"),
+}
+QUESTION_WORDS = ("nedir", "ne yapar", "ne demek", "nasil calisir")
+
 EXPLANATION_PREFIXES = (
     "nasil ",
     "neden ",
@@ -98,6 +107,18 @@ def normalize_text(value: str) -> str:
     value = re.sub(r"[^a-z0-9\s-]", " ", value)
     value = value.replace("-", " ")
     return " ".join(value.split())
+
+
+def detect_scene(text: str) -> str | None:
+    """Recognize scene phrases such as "uyanma modu" or "iyi geceler"."""
+    if any(text.startswith(prefix) for prefix in EXPLANATION_PREFIXES):
+        return None
+    if any(word in text for word in QUESTION_WORDS):
+        return None
+    for scene, phrases in SCENE_PHRASES.items():
+        if any(re.search(rf"\b{re.escape(phrase)}\b", text) for phrase in phrases):
+            return scene
+    return None
 
 
 def detect_action(message: str) -> str | None:
@@ -237,6 +258,17 @@ def handle_natural_language_command(
     a device-control request.
     """
     text = normalize_text(message)
+
+    scene = detect_scene(text)
+    if scene is not None:
+        result = run_scene(scene, "asistan")
+        return {
+            "answer": scene_answer(result),
+            "model": "command-router",
+            "action": "scene",
+            "command": {"status": "blocked" if result["blocked"] else "sent", "scene": scene},
+        }
+
     state = detect_action(text)
 
     if state is None:

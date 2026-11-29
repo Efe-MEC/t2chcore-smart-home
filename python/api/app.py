@@ -10,8 +10,8 @@ from fastapi.staticfiles import StaticFiles
 
 from api.core.config import APP_TITLE, STATIC_DIR
 from api.core.database import init_db
-from api.routers import ai, automations, commands, devices, events, health
-from api.services import automation_service, device_service, mqtt_service
+from api.routers import ai, automations, commands, devices, events, health, routines
+from api.services import automation_service, device_service, mqtt_service, presence_service
 
 
 logging.basicConfig(level=logging.INFO)
@@ -26,6 +26,9 @@ async def lifespan(app: FastAPI):
     init_db()
     device_service.initialize_devices()
     logger.info("Device database initialized")
+
+    if presence_service.on_state_change not in mqtt_service.state_listeners:
+        mqtt_service.state_listeners.append(presence_service.on_state_change)
 
     try:
         mqtt_service.connect_mqtt()
@@ -81,6 +84,7 @@ app.include_router(commands.router)
 app.include_router(ai.router)
 app.include_router(events.router)
 app.include_router(automations.router)
+app.include_router(routines.router)
 
 
 @app.websocket("/ws")

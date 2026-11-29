@@ -1,6 +1,6 @@
 # T2chCore ESP32 düğümleri
 
-Işık, kombi ve akıllı priz için ESP32 yazılımları. Üçü de basit aç/kapa cihazıdır. Her düğüm Wi-Fi üzerinden UNO Q'daki Mosquitto'ya bağlanır ve dashboard'un kullandığı MQTT sözleşmesine uyar:
+Işık, kombi, akıllı priz ve mmWave varlık sensörü için ESP32 yazılımları. İlk üçü basit aç/kapa cihazıdır, varlık düğümü yalnızca durum bildirir. Her düğüm Wi-Fi üzerinden UNO Q'daki Mosquitto'ya bağlanır ve dashboard'un kullandığı MQTT sözleşmesine uyar:
 
 | Topic | İçerik |
 |---|---|
@@ -17,6 +17,7 @@ Röle ve buton ağdan bağımsız çalışır. Wi-Fi ya da MQTT koparsa cihaz ye
 | `isik_dugumu/` | Lamba rölesi ve duvar butonu | F | `living-room/living-room-light` |
 | `kombi_dugumu/` | Kombi aç/kapa rölesi | G | `kitchen/kombi` |
 | `akilli_priz/` | Kontaktörlü priz ve isteğe bağlı buton | H | `kitchen/kitchen-plug` |
+| `varlik_dugumu/` | HLK-LD2410 mmWave varlık radarı | I | `living-room/living-room-presence` |
 | `libraries/T2chNode/` | Ortak Wi-Fi, MQTT ve OTA kodu, röle ve buton sınıfları | | |
 
 Şemalar `docs/semalar/` klasöründe.
@@ -34,7 +35,7 @@ arduino-cli lib install PubSubClient ArduinoJson
 
 ## Kurulum
 
-0. **Cihazı önce dashboard'a kaydet.** Kimlik ve oda sketch'teki `DEVICE_ID` ve `ROOM` ile aynı olmalı. Tür olarak lamba için "Aydınlatma", kombi ve priz için "Anahtar / priz" seç. Kaydedilmemiş bir cihaz ilk mesajında "Diğer" türüyle kendiliğinden oluşur, asistan da bu türdeki cihazlara sesli komut vermez.
+0. **Cihazı önce dashboard'a kaydet.** Kimlik ve oda sketch'teki `DEVICE_ID` ve `ROOM` ile aynı olmalı. Tür olarak lamba için "Aydınlatma", kombi ve priz için "Anahtar / priz", varlık düğümü için "Varlık sensörü (mmWave)" seç. Kaydedilmemiş bir cihaz ilk mesajında "Diğer" türüyle kendiliğinden oluşur, asistan da bu türdeki cihazlara sesli komut vermez.
 1. **Şifreleri gir.** Sketch klasöründeki `secrets.example.h` dosyasını aynı klasöre `secrets.h` adıyla kopyala ve doldur: Wi-Fi bilgileri, UNO Q'nun IP adresi, MQTT kullanıcı adı/şifresi, OTA şifresi. `secrets.h` git'e girmez.
 2. **Sketch'in başındaki ayarlara bak:**
    - `ROOM` ve `DEVICE_ID` dashboard'daki cihazla aynı olmalı.
@@ -98,3 +99,9 @@ docker exec smart-home-mosquitto sh -c 'mosquitto_pub -u "$MQTT_USERNAME" -P "$M
 - **Elektrik kesilip gelince son durumuna döner.** Açıksa ısıtmaya devam eder, böylece evde kimse yokken de kombi kapalı kalmaz. Son durum geri yüklendiğinde `source` alanı `restored` olur. Her açılışta kapalı başlamasını istersen sketch'te `RESTORE_LAST_STATE = false` yap.
 
 > ⚠️ Röle kontakları kombinin **oda termostatı klemensine** bağlanır. Kombinin iç elektroniğine ve gaz tarafına dokunma. Klemensin gerilimini ve yerini kombinin kılavuzundan doğrula.
+
+### Varlık sensörü (mmWave)
+- HLK-LD2410 radarının OUT ucu odada biri olduğu sürece HIGH kalır. PIR'dan farkı: hareketsiz oturan, kitap okuyan ya da uyuyan kişiyi de (nefes alması yeterli) algılar.
+- Durum mesajı: `{"state":"OCCUPIED","since_s":12}` ya da `{"state":"EMPTY",...}`. Komut almaz.
+- Oda, radar 30 s boyunca kimseyi görmeyince boş sayılır (`EMPTY_HOLD_MS`). 1.5 s'den kısa sinyaller yok sayılır (`OCCUPIED_CONFIRM_MS`).
+- Radarı, kontrol edeceği lambayla **aynı odaya** kaydet. API her odaya girişi kaydeder ve bunlardan rutin öğrenir; "Odada biri varken" otomasyonu da cihazın odasındaki radara bakar.
