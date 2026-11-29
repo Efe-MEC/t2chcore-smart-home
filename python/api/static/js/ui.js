@@ -1,49 +1,50 @@
-
 const $ = (id) => document.getElementById(id);
 
-export function showNotice(message, type = "success") {
-    const notice = $("notice");
+let toastTimer = null;
 
-    if (!notice) {
-        console.info("[UNO Q]", message);
+/** Show a short message at the bottom of the screen. */
+export function showNotice(message, type = "success") {
+    const toast = $("toast");
+
+    if (!toast) {
+        console.info("[T2chCore]", message);
         return;
     }
 
-    notice.textContent = message;
-    notice.classList.remove("success", "error", "warning");
+    toast.textContent = message;
+    toast.dataset.type = type;
+    toast.setAttribute("role", type === "error" ? "alert" : "status");
+    toast.hidden = false;
 
-    const safeType = ["success", "error", "warning"].includes(type)
-        ? type
-        : "success";
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+        toast.hidden = true;
+    }, type === "error" ? 6000 : 3500);
+}
 
-    notice.classList.add(safeType);
-    notice.hidden = false;
-    notice.setAttribute("role", safeType === "error" ? "alert" : "status");
+/** state: "ok" | "bad" | "pending" */
+export function setPill(id, state, text) {
+    const pill = $(id);
+    if (!pill) return;
+
+    pill.dataset.state = state;
+    pill.title = text;
+
+    const label = pill.querySelector(".pill-text");
+    if (label) label.textContent = text;
 }
 
 export function updateConnectionStatus(health) {
-    const mqttConnected = health?.mqtt === true;
-
-    for (const indicator of [
-        { dot: $("health-dot"), text: $("health-text") },
-        { dot: $("header-health-dot"), text: $("header-health-text") },
-    ]) {
-        if (indicator.dot) {
-            indicator.dot.classList.toggle("online", mqttConnected);
-        }
-
-        if (indicator.text) {
-            indicator.text.textContent = mqttConnected
-                ? "API ve MQTT bağlı"
-                : "MQTT bağlantısı yok";
-        }
+    if (!health) {
+        setPill("mqtt-pill", "bad", "API'ye ulaşılamıyor");
+        return;
     }
 
-    const mqttValue = $("mqtt-value");
-
-    if (mqttValue) {
-        mqttValue.textContent = mqttConnected ? "Bağlı" : "Bağlı değil";
-    }
+    setPill(
+        "mqtt-pill",
+        health.mqtt ? "ok" : "bad",
+        health.mqtt ? "MQTT bağlı" : "MQTT bağlı değil"
+    );
 }
 
 export function updateLastUpdated() {
@@ -51,34 +52,27 @@ export function updateLastUpdated() {
 
     if (element) {
         element.textContent =
-            "Son güncelleme: " +
-            new Date().toLocaleTimeString("tr-TR");
+            "Son güncelleme " +
+            new Date().toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
     }
 }
 
-export function setButtonLoading(
-    button,
-    loading,
-    loadingText = "İşleniyor..."
-) {
+export function startClock() {
+    const clock = $("clock");
+    if (!clock) return;
+
+    const tick = () => {
+        const now = new Date();
+        clock.textContent = now.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
+        clock.dateTime = now.toISOString();
+    };
+
+    tick();
+    setInterval(tick, 15000);
+}
+
+export function setButtonBusy(button, busy) {
     if (!button) return;
-
-    if (loading) {
-        if (!button.dataset.originalText) {
-            button.dataset.originalText = button.textContent.trim();
-        }
-
-        button.disabled = true;
-        button.setAttribute("aria-busy", "true");
-        button.textContent = loadingText;
-        return;
-    }
-
-    button.disabled = false;
-    button.removeAttribute("aria-busy");
-
-    if (button.dataset.originalText) {
-        button.textContent = button.dataset.originalText;
-        delete button.dataset.originalText;
-    }
+    button.disabled = busy;
+    button.setAttribute("aria-busy", String(busy));
 }

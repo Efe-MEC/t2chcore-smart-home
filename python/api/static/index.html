@@ -3,73 +3,197 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="T2chCore — UNO Q üzerinde çalışan yerel akıllı ev paneli.">
+    <meta name="theme-color" content="#eef2f0" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#0e1412" media="(prefers-color-scheme: dark)">
 
-    <meta
-        name="description"
-        content="T2chCore Home System — yerel akıllı ev kontrol paneli."
-    >
-    <meta name="theme-color" content="#0b1120">
-
-    <title>T2chCore Home System</title>
+    <title>T2chCore Ev Paneli</title>
 
     <link rel="icon" type="image/png" href="/static/logo.png">
     <link rel="apple-touch-icon" href="/static/logo.png">
-    <link rel="stylesheet" href="/static/css/style.css">
+    <link rel="stylesheet" href="/static/css/app.css">
 
     <script type="module" src="/static/js/app.js"></script>
 </head>
 
 <body>
-    <div class="app-shell">
-        <div id="sidebar-slot">
-            <aside class="sidebar" aria-label="Ana navigasyon">
-                <div class="brand">
-                    <img
-                        class="brand-logo"
-                        src="/static/logo.png"
-                        alt="T2chCore Home System logosu"
-                    >
-                    <div class="brand-copy">
-                        <span class="brand-title">T2chCore</span>
-                        <span class="brand-subtitle">HOME SYSTEM</span>
+    <header class="topbar">
+        <div class="topbar-inner">
+            <div class="brand">
+                <img class="brand-logo" src="/static/logo.png" alt="" width="36" height="36">
+                <div class="brand-text">
+                    <span class="brand-name">T2chCore</span>
+                    <span class="brand-sub">Ev Paneli</span>
+                </div>
+            </div>
+
+            <div class="topbar-status">
+                <span class="pill" id="mqtt-pill" data-state="pending">
+                    <span class="dot" aria-hidden="true"></span>
+                    <span class="pill-text">MQTT kontrol ediliyor</span>
+                </span>
+                <span class="pill" id="live-pill" data-state="pending">
+                    <span class="dot" aria-hidden="true"></span>
+                    <span class="pill-text">Canlı bağlantı</span>
+                </span>
+                <time class="clock" id="clock"></time>
+                <button class="icon-button" id="refresh-button" type="button" aria-label="Verileri yenile" title="Verileri yenile">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5"/></svg>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <section class="alarm-banner" id="alarm-banner" role="alert" hidden>
+        <div class="alarm-inner">
+            <span class="alarm-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><path d="M12 3 2 20h20L12 3Zm0 6v5m0 3v.5"/></svg>
+            </span>
+            <div class="alarm-copy">
+                <strong id="alarm-title">Alarm</strong>
+                <p id="alarm-detail"></p>
+            </div>
+            <button class="button button-light" id="alarm-mute" type="button">Alarmı sustur</button>
+        </div>
+    </section>
+
+    <main class="layout">
+        <div class="col-main">
+            <section class="section" aria-labelledby="safety-title">
+                <div class="section-head">
+                    <div>
+                        <h2 id="safety-title">Güvenlik</h2>
+                        <p class="section-sub" id="safety-summary">Sensörler kontrol ediliyor…</p>
                     </div>
                 </div>
 
-                <p class="sidebar-label">MENÜ</p>
-                <p class="sidebar-status-text">Arayüz yükleniyor...</p>
-            </aside>
+                <div class="safety-grid" id="safety-grid"></div>
+
+                <div class="buzzer-row" id="buzzer-row">
+                    <div class="buzzer-info">
+                        <span class="buzzer-label">Alarm buzzer'ı</span>
+                        <span class="chip" id="buzzer-state" data-level="off">Bilinmiyor</span>
+                    </div>
+                    <div class="buzzer-actions">
+                        <button class="button" id="buzzer-test" type="button">Test bip'i</button>
+                        <button class="button" id="buzzer-mute" type="button">Sustur</button>
+                    </div>
+                </div>
+            </section>
+
+            <section class="section" aria-labelledby="rooms-title">
+                <div class="section-head">
+                    <div>
+                        <h2 id="rooms-title">Odalar</h2>
+                        <p class="section-sub" id="device-summary">Cihazlar yükleniyor…</p>
+                    </div>
+                    <button class="button" id="edit-toggle" type="button" aria-pressed="false">Düzenle</button>
+                </div>
+
+                <div class="room-list" id="room-list">
+                    <div class="empty">Cihazlar yükleniyor…</div>
+                </div>
+
+                <details class="add-device" id="add-device">
+                    <summary>
+                        <span class="add-plus" aria-hidden="true">+</span>
+                        Yeni cihaz ekle
+                    </summary>
+
+                    <form class="device-form" id="device-form">
+                        <div class="form-grid">
+                            <label class="field">
+                                <span>Cihaz adı</span>
+                                <input id="device-name-input" name="name" type="text" placeholder="Örn. Salon Lambası" maxlength="100" required>
+                            </label>
+
+                            <label class="field">
+                                <span>Cihaz kimliği</span>
+                                <input id="device-id" name="id" type="text" placeholder="Örn. salon-lambasi" pattern="[A-Za-z0-9]+(-[A-Za-z0-9]+)*" maxlength="80" required aria-describedby="device-id-help">
+                                <small id="device-id-help">MQTT topic'indeki kimlik. Boşluk yerine tire kullan.</small>
+                            </label>
+
+                            <label class="field">
+                                <span>Oda</span>
+                                <select id="device-room" name="room" required>
+                                    <option value="living-room">Salon</option>
+                                    <option value="bedroom">Yatak Odası</option>
+                                    <option value="kitchen">Mutfak</option>
+                                    <option value="bathroom">Banyo</option>
+                                    <option value="hallway">Koridor</option>
+                                    <option value="balcony">Balkon</option>
+                                    <option value="other">Diğer</option>
+                                </select>
+                            </label>
+
+                            <label class="field">
+                                <span>Cihaz türü</span>
+                                <select id="device-type" name="type" required>
+                                    <option value="light">Aydınlatma</option>
+                                    <option value="switch">Anahtar / priz</option>
+                                    <option value="sensor">Sensör</option>
+                                    <option value="thermostat">Termostat</option>
+                                    <option value="unknown">Diğer</option>
+                                </select>
+                            </label>
+                        </div>
+
+                        <div class="form-actions">
+                            <p class="form-note">Kayıt yalnızca panele eklenir. Cihaz <code>home/&lt;oda&gt;/&lt;kimlik&gt;/state</code> topic'ine yayın yapınca çevrimiçi görünür.</p>
+                            <button class="button button-primary" type="submit">Cihazı kaydet</button>
+                        </div>
+                    </form>
+                </details>
+            </section>
         </div>
 
-        <main class="main-content">
-            <div id="header-slot">
-                <header class="topbar">
-                    <div class="topbar-heading">
-                        <h1>Kontrol Merkezi</h1>
-                        <p>Akıllı ev sistemin yükleniyor...</p>
+        <aside class="col-side" aria-labelledby="assistant-title">
+            <section class="assistant">
+                <div class="assistant-head">
+                    <div>
+                        <h2 id="assistant-title">Asistan</h2>
+                        <p class="section-sub">Yerel model · Türkçe</p>
                     </div>
-                </header>
-            </div>
+                    <span class="chip" id="ai-status" data-level="off">Kontrol ediliyor</span>
+                </div>
 
-            <div
-                id="notice"
-                class="notice"
-                role="status"
-                aria-live="polite"
-                hidden
-            ></div>
-
-            <div id="overview-slot">
-                <section class="content-section">
-                    <div class="panel empty-state">
-                        Dashboard yükleniyor...
+                <div class="chat" id="chat-messages" role="log" aria-live="polite" aria-relevant="additions" aria-label="Sohbet">
+                    <div class="msg assistant">
+                        <p>Merhaba! Cihazların durumunu sorabilir ya da ışıkları açıp kapatmamı isteyebilirsin.</p>
                     </div>
-                </section>
-            </div>
+                </div>
 
-            <div id="device-form-slot"></div>
-            <div id="assistant-slot"></div>
-            <div id="footer-slot"></div>
-        </main>
-    </div>
+                <div class="suggestions" id="suggestions">
+                    <button type="button" class="suggestion">Hangi cihazlar çevrimiçi?</button>
+                    <button type="button" class="suggestion">Salon lambasını aç</button>
+                    <button type="button" class="suggestion">Yatak odası lambasını kapat</button>
+                </div>
+
+                <form class="chat-form" id="ai-chat-form">
+                    <label class="visually-hidden" for="ai-message-input">Asistana mesaj yaz</label>
+                    <textarea id="ai-message-input" name="message" rows="2" maxlength="2000" placeholder="Bir şey sor ya da komut ver…" required></textarea>
+
+                    <div class="chat-actions">
+                        <button class="icon-button" id="ai-mic-button" type="button" aria-pressed="false" aria-label="Sesli komut" title="Sesli komut">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+                        </button>
+                        <button class="icon-button" id="ai-voice-toggle" type="button" aria-pressed="true" aria-label="Sesli yanıt açık" title="Sesli yanıt açık">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4Z"/><path class="wave" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/><path class="mute" d="m16 9 5 6m0-6-5 6"/></svg>
+                        </button>
+                        <button class="button button-primary" id="ai-send-button" type="submit">Gönder</button>
+                    </div>
+                </form>
+
+                <p class="voice-status" id="ai-voice-status" role="status" aria-live="polite" hidden></p>
+            </section>
+        </aside>
+    </main>
+
+    <footer class="footer">
+        <span>T2chCore · UNO Q üzerinde yerel çalışır</span>
+        <span id="last-updated">Henüz güncellenmedi</span>
+    </footer>
+
+    <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 </body>
 </html>
