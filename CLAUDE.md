@@ -22,7 +22,7 @@ A local, Turkish-language smart-home dashboard for the Arduino UNO Q. The projec
 - **Voice hub (optional):** `main.py` starts the `arduino:keyword_spotting` Brick (Edge Impulse model, USB microphone, fully offline) and publishes each keyword as `home/hallway/voice-hub/event` `{"kind":"keyword","keyword":...}`. The API maps keywords to scenes with `VOICE_SCENES`; the gateway listens for `VOICE_KEYWORDS` (default `hey_arduino`, the only label of the stock model).
   - **`app.yaml` ships with `bricks: []` on purpose.** App Lab refuses to start an app that declares `keyword_spotting` when no microphone is plugged in ("no microphone device found"), which would also stop the sensor gateway. Add the Brick only when a USB mic is connected.
   - `voice-hub` state is `LISTENING`, `NO_MIC` (Brick declared, but the mic or runner failed) or `DISABLED` (Brick not declared, detected by the `ei-keyword-spot-runner` host not resolving). A custom Turkish model is set with the Brick's `EI_KEYWORD_SPOTTING_MODEL` variable.
-- **Boot:** this app is the App Lab default (`arduino-app-cli properties set default …`), so the sketch and gateway start after a power cut.
+- **Boot:** this app is the App Lab default (`arduino-app-cli properties set default <app_path>`), so the sketch and gateway start after a power cut.
 - **Gateway networking:** App Lab mounts this folder at `/app`, so the gateway reads `/app/.env` for the MQTT credentials. It reaches the host's Mosquitto via the `msgpack-rpc-router` host-gateway alias. Set `GATEWAY_MQTT_HOST`/`GATEWAY_MQTT_PORT` to change this. `MQTT_HOST` in `.env` is the Docker service name and is not usable from App Lab.
 - **Compile the sketch** without touching `.cache/`:
   ```bash
@@ -60,6 +60,10 @@ Compose services (`docker-compose.yml`):
 - `llama-server`: llama.cpp OpenAI-compatible server on port 8081, internal to the network only. The binaries and model are bind-mounted from the host (`/home/arduino/llama.cpp/build/bin` and `/home/arduino/models/smart-home/Qwen2.5-1.5B-Instruct-Q4_K_M.gguf`), so the image only provides the runtime libs.
 
 Secrets (`MQTT_USERNAME`, `MQTT_PASSWORD`, etc.) are in `.env`, which both the app and mosquitto load. `.env`, `.secrets/` and `data/` are gitignored. The API's SQLite DB lives on the host at `data/api/smart_home.db`, mounted at `/app/data`, so it survives container rebuilds.
+
+## Competition submission
+
+`docs/yarisma/` holds the paste-ready Arduino Project Hub text (English, `project-hub.md`) and the maker.robotistan.com blog and e-mail (Turkish, `maker-robotistan.md`). `python3 scripts/paketle.py` builds `dist/` (gitignored) with the guide's `t2chcore_*` file names: App Lab zip, code zip, schematics, BOM `.xlsx` generated from `docs/malzeme-listesi.md`, and a bundle that also takes photos/videos from `dist/medya/`. The archives come from `git archive HEAD`, so commit before packaging; secrets can never get in.
 
 ## ESP32 nodes (`esp32/`)
 

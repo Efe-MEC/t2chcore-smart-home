@@ -7,3 +7,6 @@ data/
 
 # ESP32 node credentials
 esp32/**/secrets.h
+
+# Competition files built by scripts/paketle.py
+dist/
