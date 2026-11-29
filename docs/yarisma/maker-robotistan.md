@@ -124,7 +124,7 @@ Tüm devre şemaları ekteki dosyalarda ve depoda (`docs/semalar/`, A–I şemal
 
 ### Testler
 
-- **Otomatik testler:** 55 arka uç testi (güvenlik kilitleri, varlık ve rutin otomasyonları, rutin öğrenme, sahneler, sesli komut, asistan cevapları) ve köprü testleri her değişiklikte çalıştırıldı.
+- **Otomatik testler:** 56 arka uç testi (güvenlik kilitleri, varlık ve rutin otomasyonları, rutin öğrenme, sahneler, sesli komut, asistan cevapları) ve köprü testlerinin hepsi geçiyor.
 - **Donanım testleri:** [Doldur]
 - **Rutin öğrenme:** [Doldur]
 

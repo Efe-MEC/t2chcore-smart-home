@@ -40,6 +40,7 @@ ROOM_ALIASES = {
     "bathroom": ("banyo", "bathroom"),
     "hallway": ("koridor", "hol", "hallway"),
     "office": ("ofis", "office", "calisma odasi"),
+    "balcony": ("balkon", "balcony"),
 }
 
 ON_PATTERNS = (
@@ -85,7 +86,7 @@ ROOM_WORDS = {
     "salon", "oturma", "odasi", "living", "room",
     "yatak", "bedroom", "mutfak", "kitchen",
     "banyo", "bathroom", "koridor", "hallway",
-    "hol", "ofis", "office", "calisma",
+    "hol", "ofis", "office", "calisma", "balkon", "balcony",
 }
 
 GENERIC_DEVICE_WORDS = {

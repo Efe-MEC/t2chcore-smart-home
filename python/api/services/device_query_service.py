@@ -53,6 +53,8 @@ def answer_routine_query(text: str) -> str | None:
     if not any(term in text for term in ROUTINE_TERMS):
         return None
     learned = learn_routines()
+    if not learned["observed_days"]:
+        return "Henüz varlık verisi yok. Varlık sensörü odaya girişleri bildirdikçe alışkanlıkları öğreneceğim."
     if not learned["routines"]:
         return (
             f"Henüz bir rutin öğrenmedim. Son {learned['lookback_days']} günde "

@@ -229,4 +229,20 @@ class SceneAndVoiceTests(ApiTestCase):
         self.assertIn("varlık sensörü yok", answer_device_query("Evde kimse var mı?")["answer"])
         self.add_device("salon-presence", state="OCCUPIED", type="presence", room="living-room")
         self.assertIn("Salon", answer_device_query("Evde kimse var mı?")["answer"])
-        self.assertIn("Henüz bir rutin öğrenmedim", answer_device_query("Rutinlerim neler?")["answer"])
+        self.assertIn("Henüz varlık verisi yok", answer_device_query("Rutinlerim neler?")["answer"])
+
+
+class MidnightRoutineTests(ApiTestCase):
+    def test_window_and_lead_wrap_around_midnight(self):
+        now = [at(23, "23:50")]
+        engine = AutomationEngine(clock=lambda: now[0])
+        self.add_device("hall-presence", state="OCCUPIED", type="presence", room="hallway")
+        self.add_device("hall-lamp", state="OFF", type="light", room="hallway")
+        self.add_device("kombi", state="OFF", type="switch", room="kitchen")
+        database.insert_automation("routine", "hall-lamp", validate("routine", {"room": "hallway", "time": "00:05"}))
+        database.insert_automation("routine", "kombi", validate("routine", {"room": "hallway", "time": "00:10", "lead_min": 30}))
+
+        engine.on_presence("hallway", True)  # 23:50 is 15 min before 00:05
+        now[0] = at(23, "23:41")             # 29 min before 00:10
+        engine.evaluate()
+        self.assertEqual(sorted(self.published()), [("hall-lamp", "ON"), ("kombi", "ON")])

@@ -131,7 +131,7 @@ export async function initializeAssistant() {
             );
             conversationHistory = conversationHistory.slice(-MAX_HISTORY);
 
-            if (response?.action === "device_command") {
+            if (response?.action === "device_command" || response?.action === "scene") {
                 window.dispatchEvent(new CustomEvent("devices:refresh"));
             }
 

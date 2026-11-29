@@ -132,6 +132,12 @@ def _minutes_between(now: datetime, hhmm: str) -> float:
     return (now - due).total_seconds() / 60
 
 
+def _clock_offset(now: datetime, hhmm: str) -> float:
+    """Like _minutes_between, but on a 24 h circle (-720..720), so 23:50 is
+    10 minutes before 00:00 rather than 23 h 50 min after it."""
+    return (_minutes_between(now, hhmm) + 720) % 1440 - 720
+
+
 class AutomationEngine:
     def __init__(self, clock=local_now):
         self._clock = clock
@@ -242,7 +248,7 @@ class AutomationEngine:
         params = automation["params"]
         if params["room"] != room or not self._routine_day_ok(automation, now):
             return
-        if abs(_minutes_between(now, params["time"])) > params["window_min"]:
+        if abs(_clock_offset(now, params["time"])) > params["window_min"]:
             return
         update_automation(automation["id"], last_run=now.date().isoformat())
         self._run(automation, "ON")
@@ -251,7 +257,7 @@ class AutomationEngine:
         params = automation["params"]
         if not self._routine_day_ok(automation, now):
             return
-        minutes_late = _minutes_between(now, params["time"]) + params["lead_min"]
+        minutes_late = _clock_offset(now, params["time"]) + params["lead_min"]
         if not 0 <= minutes_late <= SCHEDULE_GRACE_MINUTES:
             return
         update_automation(automation["id"], last_run=now.date().isoformat())

@@ -76,7 +76,7 @@ Every device speaks the same MQTT contract:
 | `esp32/` | ESP32 nodes: light, boiler, smart plug, mmWave presence, shared `T2chNode` library |
 | `docs/semalar/` | Circuit diagrams A–I (PNG), also in `docs/devre-semalari.html` |
 | `docs/malzeme-listesi.md` | Bill of materials |
-| `tests/` | Gateway tests and 55 API tests |
+| `tests/` | Gateway tests and 56 API tests |
 | `docker-compose.yml`, `docker/` | API, Mosquitto and llama-server containers |
 
 ## Hardware

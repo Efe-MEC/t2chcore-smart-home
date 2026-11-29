@@ -23,6 +23,7 @@ const ROOM_NAMES = {
     bathroom: "Banyo",
     hallway: "Koridor",
     balcony: "Balkon",
+    office: "Çalışma Odası",
     other: "Diğer",
 };
 const ROOM_ORDER = Object.keys(ROOM_NAMES);

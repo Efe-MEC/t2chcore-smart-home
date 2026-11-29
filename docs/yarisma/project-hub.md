@@ -145,7 +145,7 @@ All circuit diagrams are in the Downloadable files and in the repository (`docs/
 
 ### Tests
 
-- **Automated tests:** 55 backend tests (safety interlocks, presence and routine automations, routine learning, scenes, voice keywords, assistant answers) and gateway tests run on every change.
+- **Automated tests:** 56 backend tests (safety interlocks, presence and routine automations, routine learning, scenes, voice keywords, assistant answers) and the gateway tests all pass.
 - **Hardware tests:** [Doldur: ör. "Çakmak gazıyla gaz alarmı X saniyede çaldı", "Masayı sarsınca deprem alarmı", "Hareketsiz 20 dakika oturduk, ışık sönmedi", "Wi-Fi kapalıyken duvar butonu çalıştı", "Linux yeniden başlarken buzzer çaldı".]
 - **Routine learning:** [Doldur: kaç gün veri toplandı, hangi rutinler çıktı, ekran görüntüsü.]
 
@@ -164,6 +164,6 @@ T2chCore turns the UNO Q into a private home hub: it notices when people are in 
 
 ## Adım 7 · Downloadable files
 
-`dist/` klasöründen: `t2chcore_devre_semasi_A…I.png`, `t2chcore_bom.xlsx`
+`dist/` klasöründen: dokuz şema (`t2chcore_devre_semasi_a_dogalgaz_mq4.png` … `t2chcore_devre_semasi_i_esp32_varlik_ld2410.png`) ve `t2chcore_bom.xlsx`
 
 **Documentation:** demo videosunun herkese açık bağlantısı (YouTube vb.)

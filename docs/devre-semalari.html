@@ -88,7 +88,7 @@ text.tg{font-size:11px;font-weight:600;fill:var(--panel);stroke:none}
 <header>
   <div class="eyebrow">T2chCore Smart Home · donanım</div>
   <h1>Devre Şemaları</h1>
-  <p class="lede">UNO Q sensör kartı ve üç ESP32 düğümü için bağlantı şemaları. Şemalar mantıksal bağlantıyı gösterir. Modüllerin pin sırası üreticiye göre değişebilir, lehimlemeden önce kartın üzerindeki etiketleri kontrol et.</p>
+  <p class="lede">UNO Q sensör kartı ve dört ESP32 düğümü için bağlantı şemaları. Şemalar mantıksal bağlantıyı gösterir. Modüllerin pin sırası üreticiye göre değişebilir, lehimlemeden önce kartın üzerindeki etiketleri kontrol et.</p>
 </header>
 
 <div class="legend" aria-label="Hat renkleri">
@@ -203,9 +203,9 @@ text.tg{font-size:11px;font-weight:600;fill:var(--panel);stroke:none}
 <section>
   <div class="sec-head">
     <h2>ESP32 düğümleri</h2>
-    <p class="lede">Her düğüm 220 V'tan HLK-PM01 ile 5 V üretir ve MQTT'de <code>home/&lt;oda&gt;/&lt;id&gt;/set</code> dinler.</p>
+    <p class="lede">Röle düğümleri (F, G, H) 220 V'tan HLK-PM01 ile 5 V üretir ve MQTT'de <code>home/&lt;oda&gt;/&lt;id&gt;/set</code> dinler. Varlık düğümü (I) USB'den beslenir ve yalnızca durum yayınlar.</p>
   </div>
-  <div class="callout"><b>220 V hattı.</b> Bu üç şemadaki kahverengi ve mavi hatlar şebeke gerilimidir. Montajı sigortalı, kapalı ve yalıtımlı bir kutuda yap. Çalışırken sigortayı indir. Emin olmadığın noktada bir elektrikçiye kontrol ettir.</div>
+  <div class="callout"><b>220 V hattı.</b> F, G ve H şemalarındaki kahverengi ve mavi hatlar şebeke gerilimidir. Montajı sigortalı, kapalı ve yalıtımlı bir kutuda yap. Çalışırken sigortayı indir. Emin olmadığın noktada bir elektrikçiye kontrol ettir.</div>
 
   <article>
     <h3><span class="id">F</span>Işık kontrolü</h3>
