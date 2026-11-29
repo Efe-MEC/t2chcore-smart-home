@@ -4,9 +4,10 @@ Used by the REST endpoint, the assistant and automations, so all three obey
 the same rules and leave the same trail in the event log.
 """
 
+from api.core.config import SAFETY_SHUTOFF_DEVICES
 from api.services.event_service import record_event
 from api.services.mqtt_service import publish_device_command
-from api.services.sensor_status import BUZZER_ID, gas_alarm_active
+from api.services.sensor_status import BUZZER_ID, gas_alarm_active, quake_alarm_active
 
 
 class CommandBlocked(Exception):
@@ -19,14 +20,34 @@ GAS_BLOCK_MESSAGE = (
 )
 
 
+QUAKE_BLOCK_MESSAGE = (
+    "Deprem alarmı sürerken bu cihaz açılamaz. "
+    "Sarsıntı bitip alarm kalkınca tekrar dene."
+)
+
+# Device IDs from "room/id,room/id"; the gateway turns these off during gas
+# and earthquake alarms, so the API must not turn them back on meanwhile.
+SHUTOFF_DEVICE_IDS = {
+    item.partition("/")[2].strip()
+    for item in SAFETY_SHUTOFF_DEVICES.split(",")
+    if item.partition("/")[2].strip()
+}
+
+
 def block_reason(device_id: str, state: str) -> str | None:
     """Why this command must not be sent right now, or None if it may."""
     # The buzzer is not a mains device; muting and testing stay allowed.
     if device_id == BUZZER_ID:
         return None
 
-    if state == "ON" and gas_alarm_active():
+    if state != "ON":
+        return None
+
+    if gas_alarm_active():
         return GAS_BLOCK_MESSAGE
+
+    if device_id in SHUTOFF_DEVICE_IDS and quake_alarm_active():
+        return QUAKE_BLOCK_MESSAGE
 
     return None
 
@@ -40,7 +61,7 @@ def send_command(device: dict, state: str, source: str) -> dict:
     if reason:
         record_event(
             "command_blocked",
-            f"{name} açılmadı ({source}): gaz alarmı sürüyor",
+            f"{name} açılmadı ({source}): {'gaz' if reason == GAS_BLOCK_MESSAGE else 'deprem'} alarmı sürüyor",
             "warning",
             device_id,
         )

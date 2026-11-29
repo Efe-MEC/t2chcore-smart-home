@@ -46,6 +46,10 @@ def gas_alarm_active() -> bool:
     return normalized_state(get_device(GAS_ID)) == "ALARM"
 
 
+def quake_alarm_active() -> bool:
+    return normalized_state(get_device(QUAKE_ID)) == "ALARM"
+
+
 def light_percent(device: dict | None) -> int | None:
     """The light sensor reports "23%"; return 23, or None if unknown/offline."""
     if not device or device.get("online") is not True:

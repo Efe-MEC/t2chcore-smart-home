@@ -61,7 +61,11 @@ SHUTOFF_ALARMS = ("gas", "quake")
 
 
 def _shutoff_devices() -> tuple[Device, ...]:
-    """Parse SAFETY_SHUTOFF_DEVICES="room/id,room/id" (empty string disables)."""
+    """Parse SAFETY_SHUTOFF_DEVICES="room/id,room/id" (empty string disables).
+
+    The API reads the same variable (api/core/config.py) to refuse ON commands
+    for these devices during an earthquake alarm; keep the defaults identical.
+    """
     raw = os.getenv("SAFETY_SHUTOFF_DEVICES", "kitchen/kombi,kitchen/kitchen-plug")
     devices = []
     for item in raw.split(","):

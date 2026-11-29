@@ -32,7 +32,7 @@ A local, Turkish-language smart-home dashboard for the Arduino UNO Q. The projec
 ```bash
 docker compose up -d --build          # build and start all three services
 docker compose logs -f smart-home-app # FastAPI logs
-docker compose restart smart-home-app # pick up Python/static changes (code is COPY'd, so rebuild if deps change)
+docker compose up -d --build smart-home-app # apply any Python/static change (code is COPY'd into the image; restart alone is not enough)
 ```
 
 The dashboard is at `http://<board>:8082/` (host 8082 → container 8080). The OpenAPI docs are at `/docs`. To run the API outside Docker, use `uvicorn api.app:app --app-dir python`. Before you do, override the container paths in `STATIC_DIR` and `SMART_HOME_DB` and set `MQTT_HOST`, because the defaults in `api/core/config.py` point at `/app/...`.
@@ -56,7 +56,7 @@ Compose services (`docker-compose.yml`):
 - `mosquitto`: MQTT broker on port 1883 that requires authentication. Its password file is `.secrets/mosquitto/passwd`, and its data lives in `data/mosquitto`.
 - `llama-server`: llama.cpp OpenAI-compatible server on port 8081, internal to the network only. The binaries and model are bind-mounted from the host (`/home/arduino/llama.cpp/build/bin` and `/home/arduino/models/smart-home/Qwen2.5-1.5B-Instruct-Q4_K_M.gguf`), so the image only provides the runtime libs.
 
-Secrets (`MQTT_USERNAME`, `MQTT_PASSWORD`, etc.) are in `.env`, which both the app and mosquitto load. `.env`, `.secrets/` and `data/` are gitignored. The API's SQLite DB lives on the host at `data/api/smart_home.db`, mounted at `/app/data`, so it survives container rebuilds. `data/smart_home.db` is an older copy from an App Lab run and is not used.
+Secrets (`MQTT_USERNAME`, `MQTT_PASSWORD`, etc.) are in `.env`, which both the app and mosquitto load. `.env`, `.secrets/` and `data/` are gitignored. The API's SQLite DB lives on the host at `data/api/smart_home.db`, mounted at `/app/data`, so it survives container rebuilds.
 
 ## ESP32 nodes (`esp32/`)
 
@@ -79,9 +79,11 @@ Arduino sketches for the light (`isik_dugumu`), boiler (`kombi_dugumu`) and smar
 - `schedule_device_broadcast()` then hands the push to the FastAPI event loop (`device_service.main_loop`, set in the lifespan) via `run_coroutine_threadsafe`. Keep this thread boundary in mind: MQTT callbacks must never `await`.
 - WebSocket `/ws` sends `{"type": "devices", "devices": [...]}` on connect and on every update.
 
-**Commands** go out on `home/<room>/<device_id>/set` with payload `{"state": "ON"|"OFF"}` at QoS 1 (`mqtt_service.publish_device_command`). The REST entry point is `POST /api/devices/{id}/command`. The API only publishes: the device's actual state comes back later through `.../state`.
-
-**Commands go through `command_service.send_command()`**, whether they come from the REST endpoint, the assistant or automations. It refuses any ON (except for `alarm-buzzer`) while `gas-sensor` is `ALARM` and logs mutes and blocked commands to the event log. Do not call `mqtt_service.publish_device_command` directly from new code.
+**Commands** go out on `home/<room>/<device_id>/set` with payload `{"state": "ON"|"OFF"}` at QoS 1. The API only publishes: the device's actual state comes back later through `.../state`.
+- Every command goes through `command_service.send_command()`, whether it comes from the REST endpoint (`POST /api/devices/{id}/command`), the assistant or automations. Do not call `mqtt_service.publish_device_command` directly from new code.
+- `send_command()` refuses ON for every device except `alarm-buzzer` while `gas-sensor` is `ALARM`.
+- During a `quake-sensor` `ALARM` it refuses ON only for the devices in `SAFETY_SHUTOFF_DEVICES`. These are the same devices the gateway keeps switching off, so the two layers never fight.
+- It also logs mutes and blocked commands to the event log.
 
 **Events and automations:**
 - `event_service.on_state_change`, called from `mqtt_service.on_message`, writes alarm start/end rows to the `events` table and pushes `{"type":"event"}` over the WebSocket.
@@ -92,14 +94,14 @@ Arduino sketches for the light (`isik_dugumu`), boiler (`kombi_dugumu`) and smar
 
 **AI assistant** (`POST /api/ai/chat` in `routers/ai.py`) tries three handlers in order, and the first non-`None` result wins:
 1. `command_intent_service.handle_natural_language_command`: a rule-based Turkish intent parser. It ASCII-folds text and matches the `TYPE_ALIASES`, `ROOM_ALIASES` and `ON_/OFF_PATTERNS` tables, then publishes over MQTT. To support new phrasings or rooms, edit these tables.
-2. `device_query_service.answer_device_query`: rule-based answers about current device state.
+2. `device_query_service.answer_device_query`: rule-based answers about the safety sensors, the light level, active alarms and device connectivity.
 3. `ai_service.chat_with_ai`: free chat via llama-server `/v1/chat/completions`, with a Turkish `SYSTEM_PROMPT` and a device snapshot as context.
 
 The LLM never controls devices. Only handler 1 does. Errors are mapped as follows: a `ValueError` becomes 422 and a `RuntimeError` becomes 503.
 
 **Frontend** (`python/api/static/`) is vanilla ES modules with no build step:
 - `index.html` holds all the markup; `css/app.css` holds all styles (light and dark via `prefers-color-scheme`). No external fonts or CDNs, because the panel must work on a LAN without internet.
-- `devices.js` renders everything from the device list. The UNO Q devices (`gas-sensor`, `quake-sensor`, `water-tank`, `alarm-buzzer`) go to the safety section and the alarm banner, and their state strings are interpreted in `safetyStatus()`. All other devices are grouped by room; `sensor` devices show their value, other types get an ON/OFF switch that is disabled while offline.
+- `devices.js` renders everything from the device list. The UNO Q devices (`gas-sensor`, `quake-sensor`, `water-tank`, `alarm-buzzer`) go to the safety section and the alarm banner, and their state strings are interpreted in `safetyStatus()`. The backend reads the same strings in `sensor_status.py`, so change both together. All other devices are grouped by room; `sensor` devices show their value, other types get an ON/OFF switch that is disabled while offline.
 - The WebSocket pushes the full device list every few seconds, so cards are re-rendered often. UI state that must survive a re-render (delete confirmation, focus) is kept in module variables, not in the DOM.
 - `api.js` wraps `fetch`, `websocket.js` handles live updates, and `assistant.js` holds the chat UI plus browser `SpeechRecognition` voice input.
 - Static files are copied into the image, so frontend changes need `docker compose up -d --build smart-home-app`.

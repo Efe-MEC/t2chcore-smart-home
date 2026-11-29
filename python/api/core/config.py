@@ -47,3 +47,11 @@ AI_BASE_URL = os.getenv(
 
 # Local time for automations. The board runs on UTC.
 APP_TIMEZONE = os.getenv("APP_TIMEZONE", "Europe/Istanbul")
+
+# Devices the gateway switches off during a gas or earthquake alarm
+# ("room/id,room/id"). python/sensor_gateway.py reads the same variable from
+# the shared .env; keep the two defaults identical.
+SAFETY_SHUTOFF_DEVICES = os.getenv(
+    "SAFETY_SHUTOFF_DEVICES",
+    "kitchen/kombi,kitchen/kitchen-plug",
+)

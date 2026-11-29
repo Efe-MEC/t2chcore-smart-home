@@ -9,6 +9,7 @@ from api.core.database import (
 )
 from api.services.automation_service import KINDS, describe, validate
 from api.services.device_service import get_device
+from api.services.sensor_status import BUZZER_ID
 
 
 router = APIRouter(prefix="/api/automations", tags=["Automations"])
@@ -44,6 +45,8 @@ def create_automation(payload: AutomationCreate) -> dict:
     device = get_device(payload.device_id.strip())
     if device is None:
         raise HTTPException(status_code=404, detail="Cihaz bulunamadı.")
+    if device["id"] == BUZZER_ID:
+        raise HTTPException(status_code=400, detail="Alarm buzzer'ı için otomasyon kurulamaz.")
     if device.get("type") not in CONTROLLABLE_TYPES:
         raise HTTPException(
             status_code=400,

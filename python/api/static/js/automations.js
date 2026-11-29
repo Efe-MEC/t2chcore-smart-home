@@ -120,7 +120,7 @@ export function setAutomationDevices(devices) {
     if (select) {
         const current = select.value;
         const options = devices
-            .filter((device) => CONTROLLABLE.has(device.type))
+            .filter((device) => CONTROLLABLE.has(device.type) && device.id !== "alarm-buzzer")
             .sort((a, b) => String(a.name).localeCompare(String(b.name), "tr"))
             .map((device) => {
                 const option = document.createElement("option");

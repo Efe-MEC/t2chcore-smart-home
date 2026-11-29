@@ -122,3 +122,15 @@ class ValidationTests(ApiTestCase):
         ]:
             with self.assertRaises(ValueError, msg=(kind, params)):
                 validate(kind, params)
+
+
+class AutomationTargetTests(ApiTestCase):
+    def test_buzzer_and_sensors_are_rejected(self):
+        from fastapi import HTTPException
+        from api.routers.automations import AutomationCreate, create_automation
+
+        self.add_device("alarm-buzzer", "OFF", room="hallway")
+        self.add_device("light-sensor", "20%", type="sensor")
+        for device_id in ("alarm-buzzer", "light-sensor", "missing"):
+            with self.assertRaises(HTTPException, msg=device_id):
+                create_automation(AutomationCreate(kind="schedule", device_id=device_id, params={"time": "07:00", "state": "ON"}))

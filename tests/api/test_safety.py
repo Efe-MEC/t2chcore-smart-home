@@ -46,3 +46,21 @@ class GasLockoutTests(ApiTestCase):
         with self.assertRaises(HTTPException) as ctx:
             send_device_command("living-room-light", DeviceCommand(state="on"))
         self.assertEqual(ctx.exception.status_code, 409)
+
+
+class QuakeLockoutTests(ApiTestCase):
+    def setUp(self):
+        super().setUp()
+        self.kombi = self.add_device("kombi", "OFF")
+        self.lamp = self.add_device("living-room-light", "OFF", type="light", room="living-room")
+        self.add_device("quake-sensor", "ALARM", type="sensor", room="hallway")
+
+    def test_shutoff_device_cannot_be_turned_on(self):
+        with self.assertRaises(CommandBlocked):
+            send_command(self.kombi, "ON", source="panel")
+        self.assertIn("deprem", self.events("command_blocked")[0]["message"])
+
+    def test_other_devices_and_off_still_allowed(self):
+        send_command(self.lamp, "ON", source="panel")
+        send_command(self.kombi, "OFF", source="panel")
+        self.assertEqual(self.published(), [("living-room-light", "ON"), ("kombi", "OFF")])
